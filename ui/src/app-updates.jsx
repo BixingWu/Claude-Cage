@@ -10,6 +10,8 @@ import { localizeBackendMessage } from "./backend-message.mjs";
 const activePhases = new Set(["checking", "downloading", "downloaded", "verifying", "installing"]);
 const checkInterval = 6 * 60 * 60 * 1000;
 const retryInterval = 5 * 60 * 1000;
+// Local custom ClaudeCage builds do not pull official signed releases in place.
+const inAppUpdatesDisabled = true;
 
 export function useAppUpdates() {
   const [state, setState] = useState({ phase: "idle", message: "" });
@@ -22,7 +24,7 @@ export function useAppUpdates() {
   current.current = state;
   const requestPending = useRef(false);
   const lastCheck = useRef(0);
-  const available = nativeAvailable();
+  const available = !inAppUpdatesDisabled && nativeAvailable();
   const run = useCallback(async (operation) => {
     if (!available || requestPending.current || activePhases.has(current.current.phase)) return;
     if (operation === "install" && current.current.phase === "ready") {
