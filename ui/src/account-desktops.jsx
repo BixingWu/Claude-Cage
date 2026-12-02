@@ -21,7 +21,7 @@ import { commitDesktopText } from "./desktop-text-input.mjs";
 import { desktopInputChannel } from "./desktop-input-channel.mjs";
 import { installRemoteInput } from "./remote-input";
 import { guestKeys } from "./guest-keys.mjs";
-import { followDisplaySize } from "./remote-display.mjs";
+import { applyDisplayQuality, followDisplaySize } from "./remote-display.mjs";
 import { isRemoteClient, runtimeSocketURL } from "./client-context.mjs";
 import { translate, useTranslation } from "./interface-language.mjs";
 import { localizeBackendMessage } from "./backend-message.mjs";
@@ -705,8 +705,7 @@ export function DesktopPane({
         // noVNC's own request would use CSS pixels at 96 DPI.
         client.resizeSession = false;
         client.focusOnClick = true;
-        client.qualityLevel = 8;
-        client.compressionLevel = 2;
+        applyDisplayQuality(client, { remote: isRemoteClient() });
         client.addEventListener("connect", () => {
           if (!live) return;
           failures.current = 0;

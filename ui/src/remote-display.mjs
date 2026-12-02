@@ -1,3 +1,17 @@
+// Local VM displays run over loopback/Unix sockets where Tight JPEG chroma
+// subsampling blurs dark-mode text without saving meaningful latency. Remote
+// SSH cloud hosts keep lossy Tight quality 8 to conserve WAN bandwidth.
+export function applyDisplayQuality(client, { remote = false } = {}) {
+  if (!remote) {
+    client.lossless = true;
+    client.compressionLevel = 1;
+    return;
+  }
+  client.lossless = false;
+  client.qualityLevel = 8;
+  client.compressionLevel = 2;
+}
+
 // The guest reports its running pixel density. Zoom changes its logical workspace size,
 // while noVNC fits the resulting framebuffer into the available CSS area.
 // A guest that follows its viewer is given pixelRatio, the density of the

@@ -320,6 +320,7 @@ export default class RFB extends EventTargetMixin {
 
         this._qualityLevel = 6;
         this._compressionLevel = 2;
+        this._lossless = false;
     }
 
     // ===== PROPERTIES =====
@@ -429,6 +430,20 @@ export default class RFB extends EventTargetMixin {
 
         this._compressionLevel = compressionLevel;
 
+        if (this._rfbConnectionState === 'connected') {
+            this._sendEncodings();
+        }
+    }
+
+    get lossless() {
+        return this._lossless;
+    }
+    set lossless(lossless) {
+        const next = Boolean(lossless);
+        if (this._lossless === next) {
+            return;
+        }
+        this._lossless = next;
         if (this._rfbConnectionState === 'connected') {
             this._sendEncodings();
         }
@@ -2337,13 +2352,15 @@ export default class RFB extends EventTargetMixin {
         encs.push(encodings.encodingCopyRect);
         // Only supported with full depth support
         if (this._fbDepth == 24) {
-            if (supportsWebCodecsH264Decode) {
+            if (!this._lossless && supportsWebCodecsH264Decode) {
                 encs.push(encodings.encodingH264);
             }
             encs.push(encodings.encodingTight);
             encs.push(encodings.encodingTightPNG);
             encs.push(encodings.encodingZRLE);
-            encs.push(encodings.encodingJPEG);
+            if (!this._lossless) {
+                encs.push(encodings.encodingJPEG);
+            }
             encs.push(encodings.encodingHextile);
             encs.push(encodings.encodingRRE);
             encs.push(encodings.encodingZlib);
@@ -2351,7 +2368,9 @@ export default class RFB extends EventTargetMixin {
         encs.push(encodings.encodingRaw);
 
         // Psuedo-encoding settings
-        encs.push(encodings.pseudoEncodingQualityLevel0 + this._qualityLevel);
+        if (!this._lossless) {
+            encs.push(encodings.pseudoEncodingQualityLevel0 + this._qualityLevel);
+        }
         encs.push(encodings.pseudoEncodingCompressLevel0 + this._compressionLevel);
 
         encs.push(encodings.pseudoEncodingDesktopSize);
