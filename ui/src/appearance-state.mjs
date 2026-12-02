@@ -15,14 +15,14 @@ export const defaultAppearance = {
   customThemes: [],
   mode: "system",
   lightTheme: {
-    ...presets.light.codex,
-    preset: "codex",
+    ...presets.light.claudecage,
+    preset: "claudecage",
     opaqueWindows: false,
     fonts: { ui: "", code: "" },
   },
   darkTheme: {
-    ...presets.dark.codex,
-    preset: "codex",
+    ...presets.dark.claudecage,
+    preset: "claudecage",
     opaqueWindows: false,
     fonts: { ui: "", code: "" },
   },

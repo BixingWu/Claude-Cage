@@ -3638,3 +3638,194 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 .terminal-divider-y::after { height: 1px; width: 100%; }
 .terminal-divider:hover, .terminal-divider:focus-visible, .terminal-divider:active { background: var(--accent); }
 .terminal-divider:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+
+/* ==========================================================================
+   ClaudeCage Cozy Cute UI Polish (local custom build)
+   ========================================================================== */
+:root {
+  --radius-xs: 8px;
+  --radius-sm: 11px;
+  --radius-md: 15px;
+  --radius-lg: 19px;
+  --radius-xl: 24px;
+  --cc-peach: #e57a5d;
+  --cc-peach-soft: #f3a188;
+  --cc-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+:root[data-theme="dark"] {
+  --cc-peach: #f09073;
+  --cc-peach-soft: #f7b59e;
+}
+
+@keyframes claudecage-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 24%, transparent);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--success) 10%, transparent);
+    transform: scale(1.1);
+  }
+}
+
+/* Softer sidebar chrome with subtle warm coral hairline */
+.workspace-sidebar {
+  border-right-color: color-mix(in srgb, var(--cc-peach) 16%, var(--line));
+}
+.sidebar-top {
+  min-height: 46px;
+  border-bottom-color: color-mix(in srgb, var(--cc-peach) 14%, var(--line));
+}
+
+/* Cute ClaudeCage mascot badge & warm brand typography */
+.sidebar-brand {
+  gap: 10px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 13px;
+  font-weight: 700;
+  font-size: 1.08rem;
+  letter-spacing: -0.02em;
+  transition: background-color 160ms var(--ease-out), transform 220ms var(--cc-bounce);
+}
+.sidebar-brand:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cc-peach) 12%, var(--hover));
+  transform: translateY(-0.5px);
+}
+.sidebar-brand:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.brand-logo,
+.sidebar-expand-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow:
+    0 2px 7px color-mix(in srgb, var(--cc-peach) 30%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--cc-peach) 28%, transparent);
+  transition: transform 260ms var(--cc-bounce), box-shadow 200ms var(--ease-out);
+}
+.sidebar-brand:hover .brand-logo {
+  transform: scale(1.1) rotate(-5deg);
+  box-shadow:
+    0 4px 12px color-mix(in srgb, var(--cc-peach) 42%, transparent),
+    0 0 0 1.5px color-mix(in srgb, var(--cc-peach) 44%, transparent);
+}
+.sidebar-brand .brand-name {
+  background: linear-gradient(135deg, var(--strong) 25%, var(--cc-peach) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-theme="dark"] .sidebar-brand .brand-name {
+  background: linear-gradient(135deg, #fff6f0 22%, var(--cc-peach-soft) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Plush rounded pill navigation & desktop rows */
+.sidebar-link,
+.sidebar-browser-row,
+.sidebar-tab,
+.project-heading {
+  border-radius: 12px;
+  transition:
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    transform 200ms var(--cc-bounce);
+}
+.sidebar-link:hover:not(:disabled),
+.sidebar-browser-row:hover,
+.sidebar-tab:hover,
+.project-heading:hover {
+  background: color-mix(in srgb, var(--cc-peach) 8%, var(--hover));
+}
+.sidebar-link:active:not(:disabled),
+.sidebar-tab:active {
+  transform: scale(0.985);
+}
+.sidebar-link.selected,
+.sidebar-browser-row.selected,
+.sidebar-tab.active {
+  background: color-mix(in srgb, var(--cc-peach) 14%, var(--selected));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc-peach) 22%, transparent);
+}
+.sidebar-link.selected::before,
+.sidebar-browser-row.selected::before {
+  width: 4px;
+  inset-inline-start: 3px;
+  top: 7px;
+  bottom: 7px;
+  background: linear-gradient(180deg, var(--cc-peach-soft), var(--cc-peach));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cc-peach) 45%, transparent);
+}
+.sidebar-link.selected > svg,
+.sidebar-browser-row.selected > .sidebar-link > svg,
+.sidebar-tab.active > button[role="tab"] svg {
+  color: var(--cc-peach);
+}
+
+/* Cute rounded status pill & breathing emerald dot */
+.sidebar-bottom {
+  gap: 7px;
+  padding: 10px 0 12px;
+  border-top-color: color-mix(in srgb, var(--cc-peach) 14%, var(--line));
+}
+.sidebar-status {
+  border-radius: 999px;
+  padding: 6px 12px;
+  min-height: 32px;
+  background: color-mix(in srgb, var(--success) 10%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--success) 22%, var(--line));
+  color: var(--ink);
+  font-weight: 500;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 180ms var(--cc-bounce);
+}
+.sidebar-status:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--success) 15%, var(--paper));
+  border-color: color-mix(in srgb, var(--success) 38%, var(--line));
+  transform: translateY(-0.5px);
+}
+.status-dot.open {
+  width: 8px;
+  height: 8px;
+  animation: claudecage-breathe 2.8s ease-in-out infinite;
+}
+
+/* Tactile cozy buttons, icon buttons, dialogs, and status bar */
+button.primary,
+button.quiet-button,
+.icon-button {
+  border-radius: 10px;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 180ms var(--cc-bounce);
+}
+button.primary:active:not(:disabled),
+.icon-button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.status-bar {
+  border-top-color: color-mix(in srgb, var(--cc-peach) 18%, var(--line));
+}
+.status-bar button {
+  padding: 2px 7px;
+  border-radius: 999px;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.status-bar button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--cc-peach) 12%, var(--hover));
+  color: var(--strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-dot.open { animation: none; }
+  .sidebar-brand, .brand-logo, .sidebar-link, .sidebar-status, button.primary, .icon-button { transition: none; }
+}
+:root[data-reduced-motion="true"] .status-dot.open {
+  animation: none;
+}

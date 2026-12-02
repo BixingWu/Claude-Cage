@@ -1378,7 +1378,7 @@ function App() {
     document.title =
       (current?.title && current.title !== "新标签页"
         ? current.title + " · "
-        : "") + "Cage";
+        : "") + "ClaudeCage";
     if (active && !current?.incognito) localStorage.setItem(clientStorageKey("cage-active"), active);
   }, [current?.url, current?.title, current?.incognito, active]);
   useEffect(() => {
