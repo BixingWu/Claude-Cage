@@ -10,7 +10,9 @@ if [[ "${1:-}" == --intel-macos-test ]]; then
   bundle_id+=.intel-macos-test
   app_name='Cage Intel'
 fi
-build_output="${CAGE_BUILD_OUTPUT:-$PWD/_output/$app_name.app}"
+default_bundle_name="$app_name.app"
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then default_bundle_name=Cage.app; fi
+build_output="${CAGE_BUILD_OUTPUT:-$PWD/_output/$default_bundle_name}"
 if [[ "$build_output" != /*.app ]]; then echo 'CAGE_BUILD_OUTPUT must be an absolute .app path.' >&2; exit 2; fi
 check_destination() {
   local target="$1"

@@ -529,7 +529,7 @@ static void language_refreshed(JsonObject *object, const GError *error, gpointer
         gtk_button_set_label(GTK_BUTTON(app.retry), ui_text("重试连接"));
         gtk_button_set_label(GTK_BUTTON(app.existing), ui_text("打开现有环境保存文件"));
         gtk_button_set_label(GTK_BUTTON(app.complete), ui_text("保存后停止环境并完成更新"));
-        gtk_window_set_title(GTK_WINDOW(app.window), app.needs_update ? ui_text("Cage（更新待完成）") : "Cage");
+        gtk_window_set_title(GTK_WINDOW(app.window), app.needs_update ? ui_text("Cage（更新待完成）") : "ClaudeCage");
         reply_json(pending->reply, pending->context, "true");
     }
     pending_free(pending);
@@ -1445,7 +1445,7 @@ static void bootstrapped(JsonObject *object, const GError *error, gpointer data)
     g_uri_unref(uri);
     app.ready = FALSE;
     install_bridge();
-    gtk_window_set_title(GTK_WINDOW(app.window), app.needs_update ? ui_text("Cage（更新待完成）") : "Cage");
+    gtk_window_set_title(GTK_WINDOW(app.window), app.needs_update ? ui_text("Cage（更新待完成）") : "ClaudeCage");
     webkit_web_view_load_uri(app.web, url);
 }
 static void bootstrap(const char *option) {
@@ -1576,8 +1576,14 @@ static void install_web_view(void) {
 #if WEBKIT_CHECK_VERSION(2, 38, 0)
     webkit_settings_set_enable_webrtc(web_settings, FALSE);
 #endif
-    if (app.has_background_color)
+    if (app.has_background_color) {
         webkit_web_view_set_background_color(app.web, &app.background_color);
+    } else {
+        GdkRGBA initial = app.initial_dark
+            ? (GdkRGBA){ 31.0 / 255.0, 31.0 / 255.0, 29.0 / 255.0, 1.0 }
+            : (GdkRGBA){ 250.0 / 255.0, 249.0 / 255.0, 245.0 / 255.0, 1.0 };
+        webkit_web_view_set_background_color(app.web, &initial);
+    }
     g_signal_connect(app.web, "decide-policy", G_CALLBACK(decide_policy), NULL);
     g_signal_connect(app.web, "permission-request", G_CALLBACK(handle_permission), NULL);
     g_signal_connect(app.web, "run-file-chooser", G_CALLBACK(workbench_file_chooser), NULL);
@@ -1658,7 +1664,7 @@ static void menu_action(GSimpleAction *simple, GVariant *parameter, gpointer dat
             "%s", ui_text("Linux 版本通过安装包更新。请保存文件、停止环境并退出 Cage，再安装已核对摘要的官方新版本。"));
         gtk_dialog_run(GTK_DIALOG(dialog)); gtk_widget_destroy(dialog);
     } else if (!strcmp(name, "about")) {
-        gtk_show_about_dialog(GTK_WINDOW(app.window), "program-name", "Cage", "version", CAGE_VERSION,
+        gtk_show_about_dialog(GTK_WINDOW(app.window), "program-name", "ClaudeCage", "version", CAGE_VERSION,
             "comments", ui_text("本机隔离编码工作区"), "license-type", GTK_LICENSE_MIT_X11, NULL);
     } else action(name);
 }
@@ -1672,7 +1678,6 @@ static void update_menu(void) {
     g_menu_append(file, ui_text("关闭窗口（保留环境）"), "app.closeWindow");
     g_menu_append(file, ui_text("退出 Cage…"), "app.quit");
     g_menu_append(settings, ui_text("打开设置"), "app.settings");
-    g_menu_append(settings, ui_text("应用更新…"), "app.updates");
     g_menu_append(help, ui_text("关于 Cage"), "app.about");
     g_menu_remove_all(app.menu);
     g_menu_append_submenu(app.menu, ui_text("文件"), G_MENU_MODEL(file));
@@ -1685,7 +1690,7 @@ static void create_window(void) {
     /* The layout owns its menu bar. Global menu modules may publish it back
      * to GtkApplication; rendering that model again recurses on Wayland. */
     gtk_application_window_set_show_menubar(GTK_APPLICATION_WINDOW(app.window), FALSE);
-    gtk_window_set_title(GTK_WINDOW(app.window), "Cage");
+    gtk_window_set_title(GTK_WINDOW(app.window), "ClaudeCage");
     gtk_window_set_default_size(GTK_WINDOW(app.window), 1280, 850);
     gtk_widget_set_size_request(app.window, 820, 580);
     gtk_window_set_icon_name(GTK_WINDOW(app.window), "io.github.lee_xeo.Cage");

@@ -205,7 +205,6 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         let appMenu = NSMenu(title: "ClaudeCage")
         appItem.submenu = appMenu
         appMenu.addItem(withTitle: CageLanguage.text("关于 Cage"), action: #selector(about), keyEquivalent: "")
-        appMenu.addItem(withTitle: CageLanguage.text("检查应用更新…"), action: #selector(checkApplicationUpdate), keyEquivalent: "")
         completeUpdateMenu = appMenu.addItem(withTitle: CageLanguage.text("完成待安装更新…"), action: #selector(completePendingUpdate), keyEquivalent: "")
         completeUpdateMenu.isHidden = !controllerNeedsUpdate
         appMenu.addItem(.separator())
@@ -624,7 +623,7 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             retry.title = CageLanguage.text("重试连接")
             existingEnvironmentButton.title = CageLanguage.text("打开现有环境保存文件")
             completeUpdateButton.title = CageLanguage.text("保存后停止环境并完成更新")
-            window.title = controllerNeedsUpdate ? CageLanguage.text("Cage（更新待完成）") : "Cage"
+            window.title = controllerNeedsUpdate ? CageLanguage.text("Cage（更新待完成）") : "ClaudeCage"
             replyHandler(true, nil)
         case "appearance":
             guard let mode = body["mode"] as? String, ["system", "light", "dark"].contains(mode), let background = body["background"] as? String, background.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil else { replyHandler(nil,"外观参数无效"); return }

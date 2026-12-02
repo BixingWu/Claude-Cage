@@ -92,21 +92,21 @@ internal sealed partial class WindowChrome
 
     internal static WindowChrome SystemDefault() => IsSystemDarkTheme()
         ? FromAppearance(
-            ColorTranslator.FromHtml("#252525"),
-            Color.White,
+            ColorTranslator.FromHtml("#1f1f1d"),
+            ColorTranslator.FromHtml("#e8e6df"),
             dark: true,
-            menuBackground: "#252525",
-            menuForeground: "#ffffff",
-            border: "#3f3f3f",
-            danger: "#f26d78")
+            menuBackground: "#1a1a18",
+            menuForeground: "#faf9f5",
+            border: "#2e2e2b",
+            danger: "#d96666")
         : FromAppearance(
-            ColorTranslator.FromHtml("#f4f4f4"),
-            ColorTranslator.FromHtml("#1a1c1f"),
+            ColorTranslator.FromHtml("#faf9f5"),
+            ColorTranslator.FromHtml("#2e2e2b"),
             dark: false,
-            menuBackground: "#f4f4f4",
-            menuForeground: "#1a1c1f",
-            border: "#dddede",
-            danger: "#bb3535");
+            menuBackground: "#f4f3ee",
+            menuForeground: "#141413",
+            border: "#e4e3dd",
+            danger: "#b83b3b");
 
     internal static WindowChrome FromAppearance(
         Color background,
