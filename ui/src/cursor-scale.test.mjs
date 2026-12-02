@@ -18,7 +18,7 @@ globalThis.document = {
 };
 
 const Cursor = (await import("../vendor/novnc/core/util/cursor.js")).default;
-const { normalizeDensity: normalizeCursorDensity, scaleHotspot, formatCursorValue } = Cursor;
+const { normalizeDensity: normalizeCursorDensity, effectiveDensity: effectiveCursorDensity, scaleHotspot, formatCursorValue } = Cursor;
 const RFB = (await import("../vendor/novnc/core/rfb.js")).default;
 
 test("normalizeCursorDensity clamps non-HiDPI and extreme values safely", () => {
@@ -58,6 +58,19 @@ test("formatCursorValue uses image-set for Retina 2x and 1.5x cursors", () => {
   const r15 = formatCursorValue("data:image/png;base64,AA", 9, 12, 36, 36, 1.5, supportsStandard);
   assert.equal(r15.css, "image-set(url(data:image/png;base64,AA) 1.5x) 6 8, default");
   assert.equal(r15.downsample, false);
+
+  // 36x36 HiDPI cursor renders at full 2x (18 CSS px, matching macOS native pointer).
+  const r36 = formatCursorValue("data:image/png;base64,AA", 4, 1, 36, 36, 2, supportsStandard);
+  assert.equal(r36.css, "image-set(url(data:image/png;base64,AA) 2x) 2 1, default");
+  assert.equal(r36.density, 2);
+
+  // Legacy 1x 24x24 cursor is capped to ~1.33x (~18 CSS px) rather than crushed to 12px.
+  assert.equal(effectiveCursorDensity(24, 24, 2), 1.33);
+  const r24 = formatCursorValue("data:image/png;base64,AA", 3, 1, 24, 24, 2, supportsStandard);
+  assert.equal(r24.css, "image-set(url(data:image/png;base64,AA) 1.33x) 2 1, default");
+
+  // Small 16x16 cursor stays 1x and is never shrunk below native size.
+  assert.equal(effectiveCursorDensity(16, 16, 2), 1);
 });
 
 test("formatCursorValue falls back to -webkit-image-set and downsampling when needed", () => {

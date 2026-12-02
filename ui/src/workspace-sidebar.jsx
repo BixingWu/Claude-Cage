@@ -351,7 +351,7 @@ export function WorkspaceSidebar({
         </button>
       </div>
       <nav className="sidebar-navigation" aria-label={tr("主导航")}>
-        {ssh && <button className="sidebar-link ssh-navigation" onClick={ssh.open} aria-label={tr("SSH 主机")}><Server size={17} />SSH</button>}
+        {ssh && <button className="sidebar-link ssh-navigation" onClick={ssh.open} aria-label={tr("SSH 主机")}><Server size={17} /><span className="sidebar-link-label">SSH</span></button>}
         <div className={`sidebar-browser-row ${!desktopOpen && !home && tabs.some((tab) => tab.id === active && tab.kind !== "terminal") ? "selected" : ""}`}>
           <button
             className="sidebar-link"
@@ -361,7 +361,7 @@ export function WorkspaceSidebar({
             title={tr("打开浏览器")}
           >
             <Globe2 size={17} />
-            {tr("浏览器")}
+            <span className="sidebar-link-label">{tr("浏览器")}</span>
           </button>
           <button
             className="icon-button sidebar-claude-shortcut"
@@ -391,7 +391,7 @@ export function WorkspaceSidebar({
               disabled={!running || busy}
             >
               <Monitor size={17} />
-              Claude Desktop
+              <span className="sidebar-link-label">Claude Desktop</span>
               {defaultDesktopRunning ? <span className="account-desktop-status" aria-hidden="true">●</span> : null}
             </button>
             {defaultDesktopRunning && onDefaultDesktopStop && (
@@ -411,14 +411,14 @@ export function WorkspaceSidebar({
           </div>
         )}
         <button className={`sidebar-link ${claudeAccountsOpen ? "selected" : ""}`} onClick={onClaudeAccounts}
-          aria-current={claudeAccountsOpen ? "page" : undefined}>
-          <UsersRound size={17} />{tr("Claude 账号管理")}
+          aria-current={claudeAccountsOpen ? "page" : undefined} title={tr("Claude 账号管理")}>
+          <UsersRound size={17} /><span className="sidebar-link-label">{tr("Claude 账号管理")}</span>
         </button>
         {(plugins || onTailscale) && (
           <>
             <div className="sidebar-nav-divider" aria-hidden="true" />
             {plugins && <HostPluginsNav open={plugins.open} onOpen={plugins.onOpen} />}
-            {onTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><Network size={17} />Tailscale</button>}
+            {onTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><Network size={17} /><span className="sidebar-link-label">Tailscale</span></button>}
             {plugins?.pages?.length > 0 && (
               <PluginPagesNav
                 pages={plugins.pages}

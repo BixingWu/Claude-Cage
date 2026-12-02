@@ -450,9 +450,9 @@ export function PluginPagesNav({ pages, selected, floatingOpen = [], desktopRunn
       <button key={page.key} className={`sidebar-link ${isSelected ? "selected" : ""}`}
         aria-current={isSelected ? "page" : undefined}
         aria-pressed={page.floating ? isFloatingOpen : undefined}
-        onClick={() => onOpen(page)} aria-label={tr("打开 {0}", (page.title))}>
+        onClick={() => onOpen(page)} aria-label={tr("打开 {0}", (page.title))} title={page.title}>
         <PluginPageIcon key={page.icon} src={page.icon} />
-        {page.title}
+        <span className="sidebar-link-label">{page.title}</span>
         {isFloatingOpen && <span className="plugin-floating-dot" aria-hidden="true" />}
       </button>
     );
@@ -463,7 +463,7 @@ export function HostPluginsNav({ open, onOpen }) {
   const tr = useTranslation();
   return (
     <button className="sidebar-link host-plugins-entry" onClick={onOpen} aria-expanded={open} aria-controls="plugin-sidebar">
-      <Blocks size={17} />{tr("插件")}<ChevronRight size={15} className="trailing-icon" />
+      <Blocks size={17} /><span className="sidebar-link-label">{tr("插件")}</span><ChevronRight size={15} className="trailing-icon" />
     </button>
   );
 }

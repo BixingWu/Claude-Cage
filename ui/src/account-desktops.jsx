@@ -426,7 +426,7 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
         onClick={model.toggle}
       >
         <Monitor size={17} />
-        Claude Desktop{" "}
+        <span className="sidebar-link-label">Claude Desktop</span>
         {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
       </button>
       {expanded && (
@@ -551,7 +551,7 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
                 onClick={toggleCreate}
               >
                 <Plus size={16} />
-                {tr("新建 Desktop")}
+                <span className="sidebar-link-label">{tr("新建 Desktop")}</span>
               </button>
               {creating && restoreButton}
               {creating && (

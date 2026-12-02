@@ -65,8 +65,14 @@ keyring_unlocked || { echo '无法解锁已有密钥环，登录数据未修改�
 touch "$XDG_RUNTIME_DIR/keyring-ready"
 # Record the running application's density for clients that reconnect later.
 display_scale=2
+cursor_size=36
 if [[ -r /etc/claude-cage/display-scale && $(< /etc/claude-cage/display-scale) == 1.5 ]]; then
   display_scale=1.5
+  cursor_size=30
+fi
+export XCURSOR_SIZE="$cursor_size"
+if command -v xrdb >/dev/null 2>&1; then
+  printf 'Xcursor.size: %s\n' "$cursor_size" | xrdb -merge 2>/dev/null || true
 fi
 printf '%s\n' "$display_scale" > "$XDG_RUNTIME_DIR/display-scale"
 printf '%s\n' "$display_scale" > "$XDG_RUNTIME_DIR/base-display-scale"
@@ -75,7 +81,7 @@ if command -v xsettingsd >/dev/null; then
   dpi=$(awk -v scale="$display_scale" 'BEGIN {printf "%.0f", scale * 96 * 1024}')
   # Settings that stay as they are when a viewer changes the density.
   # Cage owns the embedded app's window controls; keep its native buttons hidden.
-  printf 'Gtk/DecorationLayout ":"\n' > "$XDG_RUNTIME_DIR/xsettings.fixed"
+  printf 'Gtk/DecorationLayout ":"\nGtk/CursorThemeSize %s\n' "$cursor_size" > "$XDG_RUNTIME_DIR/xsettings.fixed"
   if [ "$display_scale" = 1.5 ]; then
     # Favoring smoothness gives up the app's animations too: while one plays,
     # the app repaints its whole message area on every frame.

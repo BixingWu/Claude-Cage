@@ -19,6 +19,20 @@ function normalizeCursorDensity(density) {
     return Math.min(4, Math.round(density * 100) / 100);
 }
 
+function effectiveCursorDensity(w, h, density) {
+    const d = normalizeCursorDensity(density);
+    if (d === 1) {
+        return 1;
+    }
+    const maxDim = Math.max(w || 0, h || 0);
+    if (maxDim <= 0) {
+        return 1;
+    }
+    // Never shrink a 1x cursor (e.g. 24x24 X11 fallback) below ~18 CSS px;
+    // scale genuine HiDPI bitmaps (36x36 / 48x48) at full display density.
+    return normalizeCursorDensity(Math.min(d, Math.max(1, maxDim / 18)));
+}
+
 function scaleHotspot(hot, size, density) {
     const scaledSize = Math.max(1, Math.round(size / density));
     const scaledHot = Math.round(hot / density);
@@ -26,7 +40,7 @@ function scaleHotspot(hot, size, density) {
 }
 
 function formatCursorValue(url, hotx, hoty, w, h, density = 1, supports = cssSupportsCursor) {
-    const d = normalizeCursorDensity(density);
+    const d = effectiveCursorDensity(w, h, density);
     if (d === 1) {
         return {
             css: 'url(' + url + ') ' + hotx + ' ' + hoty + ', default',
@@ -62,6 +76,10 @@ function formatCursorValue(url, hotx, hoty, w, h, density = 1, supports = cssSup
 export default class Cursor {
     static normalizeDensity(density) {
         return normalizeCursorDensity(density);
+    }
+
+    static effectiveDensity(w, h, density) {
+        return effectiveCursorDensity(w, h, density);
     }
 
     static scaleHotspot(hot, size, density) {
@@ -146,7 +164,7 @@ export default class Cursor {
             return;
         }
 
-        const d = normalizeCursorDensity(density);
+        const d = effectiveCursorDensity(w, h, density);
         const hx = d === 1 ? hotx : scaleHotspot(hotx, w, d);
         const hy = d === 1 ? hoty : scaleHotspot(hoty, h, d);
 
