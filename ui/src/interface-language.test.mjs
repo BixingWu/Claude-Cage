@@ -28,7 +28,7 @@ test("Cage's desktop language list and first-run translations match the README",
   }
 });
 
-test("all 14 locale catalogs have identical key sets and cover every translated UI and backend text", async () => {
+test("all 15 locale catalogs have identical key sets and cover every translated UI and backend text", async () => {
   const { tailnetText } = await import("./tailscale-text.mjs");
   const { errorText } = await import("./error-message.mjs");
   const sources = new Set([...Object.values(tailnetText), ...Object.values(errorText), ...backendMessageKeys]);
@@ -61,7 +61,7 @@ test("all 14 locale catalogs have identical key sets and cover every translated 
   assert.deepEqual(parityMismatch, []);
 });
 
-test("all 14 non-zh-CN languages localize Tailscale, proxy intervals, API failures and generated tab names", async () => {
+test("all 15 non-zh-CN languages localize Tailscale, proxy intervals, API failures and generated tab names", async () => {
   const { tailnetText } = await import("./tailscale-text.mjs");
   const { formatMessage } = await import("./message-catalog.mjs");
   const { httpErrorMessage, connectionErrorMessage, nativeFailureMessage } = await import("./error-message.mjs");
@@ -108,6 +108,14 @@ test("all 14 non-zh-CN languages localize Tailscale, proxy intervals, API failur
       assert.match(nativeMsg, /Проверка системных уведомлений/u);
       assert.equal(tabLabel, "Инкогнито · Файл · demo");
       assert.equal(customTabLabel, "Инкогнито · 我的项目");
+    }
+    if (id === "en") {
+      assert.equal(localize("每天"), "Daily");
+      assert.match(localize(tailnetText.copyDeviceAddress, "laptop"), /laptop/u);
+      assert.match(localize(tailnetText.onlineCount, 2), /2/u);
+      assert.match(httpMsg, /HTTP 409/u);
+      assert.match(tabLabel, /demo$/u);
+      assert.match(customTabLabel, /我的项目$/u);
     }
   }
 });

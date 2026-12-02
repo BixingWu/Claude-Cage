@@ -52,6 +52,9 @@
       ${Case} 12
         StrCpy $LANGUAGE ${LANG_FRENCH}
         ${Break}
+      ${Case} 9
+        StrCpy $LANGUAGE ${LANG_ENGLISH}
+        ${Break}
     ${EndSwitch}
   ${EndIf}
   Pop $0
