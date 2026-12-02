@@ -796,6 +796,7 @@ export default class RFB extends EventTargetMixin {
     }
 
     _updateScale() {
+        const prevDensity = this._lastCursorDensity;
         if (!this._scaleViewport) {
             this._display.scale = 1.0;
         } else {
@@ -803,6 +804,9 @@ export default class RFB extends EventTargetMixin {
             this._display.autoscale(size.w, size.h);
         }
         this._fixScrollbars();
+        if (this._cursorDensity() !== prevDensity) {
+            this._refreshCursor();
+        }
     }
 
     // Requests a change of remote desktop size. This message is an extension
@@ -3166,15 +3170,32 @@ export default class RFB extends EventTargetMixin {
         return true;
     }
 
+    _cursorDensity() {
+        const scale = this._display?.scale;
+        if (Number.isFinite(scale) && scale > 0 && scale < 0.99) {
+            return Math.min(4, Math.round((1 / scale) * 100) / 100);
+        }
+        const fbWidth = this._display?.width || this._canvas?.width || 0;
+        const cssWidth = this._canvas?.getBoundingClientRect?.().width || 0;
+        if (fbWidth > 0 && cssWidth > 0 && fbWidth / cssWidth > 1.01) {
+            return Math.min(4, Math.round((fbWidth / cssWidth) * 100) / 100);
+        }
+        return 1;
+    }
+
     _refreshCursor() {
         if (this._rfbConnectionState !== "connecting" &&
             this._rfbConnectionState !== "connected") {
             return;
         }
-        const image = this._shouldShowDotCursor() ? RFB.cursors.dot : this._cursorImage;
+        const dot = this._shouldShowDotCursor();
+        const image = dot ? RFB.cursors.dot : this._cursorImage;
+        const density = dot ? 1 : this._cursorDensity();
+        this._lastCursorDensity = density;
         this._cursor.change(image.rgbaPixels,
                             image.hotx, image.hoty,
-                            image.w, image.h
+                            image.w, image.h,
+                            density
         );
     }
 

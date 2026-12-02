@@ -8,7 +8,69 @@ import { supportsCursorURIs, isTouchDevice } from './browser.js';
 
 const useFallback = !supportsCursorURIs || isTouchDevice;
 
+function cssSupportsCursor(value) {
+    return typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('cursor', value);
+}
+
+function normalizeCursorDensity(density) {
+    if (!Number.isFinite(density) || density <= 1.01) {
+        return 1;
+    }
+    return Math.min(4, Math.round(density * 100) / 100);
+}
+
+function scaleHotspot(hot, size, density) {
+    const scaledSize = Math.max(1, Math.round(size / density));
+    const scaledHot = Math.round(hot / density);
+    return Math.max(0, Math.min(scaledSize - 1, scaledHot));
+}
+
+function formatCursorValue(url, hotx, hoty, w, h, density = 1, supports = cssSupportsCursor) {
+    const d = normalizeCursorDensity(density);
+    if (d === 1) {
+        return {
+            css: 'url(' + url + ') ' + hotx + ' ' + hoty + ', default',
+            hotx,
+            hoty,
+            downsample: false,
+            density: 1,
+        };
+    }
+    const hx = scaleHotspot(hotx, w, d);
+    const hy = scaleHotspot(hoty, h, d);
+    for (const fn of ['image-set', '-webkit-image-set']) {
+        const probe = fn + '(url("data:,") ' + d + 'x) 0 0, default';
+        if (supports(probe)) {
+            return {
+                css: fn + '(url(' + url + ') ' + d + 'x) ' + hx + ' ' + hy + ', default',
+                hotx: hx,
+                hoty: hy,
+                downsample: false,
+                density: d,
+            };
+        }
+    }
+    return {
+        css: 'url(' + url + ') ' + hx + ' ' + hy + ', default',
+        hotx: hx,
+        hoty: hy,
+        downsample: true,
+        density: d,
+    };
+}
+
 export default class Cursor {
+    static normalizeDensity(density) {
+        return normalizeCursorDensity(density);
+    }
+
+    static scaleHotspot(hot, size, density) {
+        return scaleHotspot(hot, size, density);
+    }
+
+    static formatCursorValue(url, hotx, hoty, w, h, density = 1, supports = cssSupportsCursor) {
+        return formatCursorValue(url, hotx, hoty, w, h, density, supports);
+    }
     constructor(fallback = 'none') {
         this._target = null;
         this._fallback = fallback === 'default' ? 'default' : 'none';
@@ -78,16 +140,20 @@ export default class Cursor {
         this._target = null;
     }
 
-    change(rgba, hotx, hoty, w, h) {
+    change(rgba, hotx, hoty, w, h, density = 1) {
         if ((w === 0) || (h === 0)) {
             this.clear();
             return;
         }
 
-        this._position.x = this._position.x + this._hotSpot.x - hotx;
-        this._position.y = this._position.y + this._hotSpot.y - hoty;
-        this._hotSpot.x = hotx;
-        this._hotSpot.y = hoty;
+        const d = normalizeCursorDensity(density);
+        const hx = d === 1 ? hotx : scaleHotspot(hotx, w, d);
+        const hy = d === 1 ? hoty : scaleHotspot(hoty, h, d);
+
+        this._position.x = this._position.x + this._hotSpot.x - hx;
+        this._position.y = this._position.y + this._hotSpot.y - hy;
+        this._hotSpot.x = hx;
+        this._hotSpot.y = hy;
 
         let ctx = this._canvas.getContext('2d');
 
@@ -99,10 +165,29 @@ export default class Cursor {
         ctx.putImageData(img, 0, 0);
 
         if (useFallback) {
+            this._canvas.style.width = d === 1 ? '' : (w / d) + 'px';
+            this._canvas.style.height = d === 1 ? '' : (h / d) + 'px';
             this._updatePosition();
         } else {
             let url = this._canvas.toDataURL();
-            this._target.style.cursor = 'url(' + url + ')' + hotx + ' ' + hoty + ', default';
+            let formatted = formatCursorValue(url, hotx, hoty, w, h, d);
+            if (formatted.downsample) {
+                const dw = Math.max(1, Math.round(w / d));
+                const dh = Math.max(1, Math.round(h / d));
+                const scaled = document.createElement('canvas');
+                scaled.width = dw;
+                scaled.height = dh;
+                const sctx = scaled.getContext('2d');
+                sctx.imageSmoothingEnabled = true;
+                sctx.imageSmoothingQuality = 'high';
+                sctx.drawImage(this._canvas, 0, 0, dw, dh);
+                url = scaled.toDataURL();
+                formatted = {
+                    ...formatted,
+                    css: 'url(' + url + ') ' + formatted.hotx + ' ' + formatted.hoty + ', default',
+                };
+            }
+            this._target.style.cursor = formatted.css;
         }
     }
 
