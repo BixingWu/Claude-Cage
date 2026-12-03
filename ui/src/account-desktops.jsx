@@ -12,7 +12,7 @@ import {
 import RFB from "../.generated/novnc/core/rfb.js";
 import { InlineSelect } from "./inline-select";
 import { api, native, nativeAvailable } from "./api";
-import { AccountIconNumber } from "./agent-icon";
+import { DesktopAccountIcon } from "./sidebar-icons";
 import { BrowserUploads } from "./browser-uploads";
 import { ProjectDialog } from "./project-dialog";
 import { sendFiles } from "./file-transfer";
@@ -41,9 +41,7 @@ const entry = (id) => "/desktop-instances/" + id;
 
 function DesktopAccountLabel({ account }) {
   return <>
-    <Monitor size={20} strokeWidth={1.75} aria-hidden="true">
-      {account.number > 0 && <AccountIconNumber number={account.number} y={10} />}
-    </Monitor>
+    <DesktopAccountIcon number={account.number} size={16} />
     <span className="account-desktop-label">{account.label}</span>
   </>;
 }
@@ -367,8 +365,8 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
               if (event.key === "F10" && event.shiftKey) focusRowActions(event);
             }}
           >
-            <Monitor size={17} />
-            Claude Desktop
+            <Monitor size={16} strokeWidth={1.7} />
+            <span className="sidebar-link-label">Claude Desktop</span>
             {isSolePending || isSoleRunning ? (
               <span className="account-desktop-status" aria-hidden="true">
                 {isSolePending ? "…" : "●"}
@@ -425,9 +423,9 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
         aria-expanded={expanded}
         onClick={model.toggle}
       >
-        <Monitor size={17} />
+        <Monitor size={16} strokeWidth={1.7} />
         <span className="sidebar-link-label">Claude Desktop</span>
-        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        {expanded ? <ChevronDown size={14} className="trailing-icon" /> : <ChevronRight size={14} className="trailing-icon" />}
       </button>
       {expanded && (
         <div className="account-desktop-list">
@@ -550,7 +548,7 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
                 aria-expanded={creating}
                 onClick={toggleCreate}
               >
-                <Plus size={16} />
+                <Plus size={15} strokeWidth={1.75} className="desktop-create-plus" />
                 <span className="sidebar-link-label">{tr("新建 Desktop")}</span>
               </button>
               {creating && restoreButton}

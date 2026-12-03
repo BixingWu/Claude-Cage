@@ -350,7 +350,7 @@ export function WorkspaceSidebar({
         </button>
       </div>
       <nav className="sidebar-navigation" aria-label={tr("主导航")}>
-        {ssh && <button className="sidebar-link ssh-navigation" onClick={ssh.open} aria-label={tr("SSH 主机")}><Server size={17} /><span className="sidebar-link-label">SSH</span></button>}
+        {ssh && <button className="sidebar-link ssh-navigation" onClick={ssh.open} aria-label={tr("SSH 主机")}><Server size={16} strokeWidth={1.7} /><span className="sidebar-link-label">SSH</span></button>}
         <div className={`sidebar-browser-row ${!desktopOpen && !home && tabs.some((tab) => tab.id === active && tab.kind !== "terminal") ? "selected" : ""}`}>
           <button
             className="sidebar-link"
@@ -359,7 +359,7 @@ export function WorkspaceSidebar({
             aria-label={tr("打开浏览器")}
             title={tr("打开浏览器")}
           >
-            <ChromeNavIcon size={17} />
+            <ChromeNavIcon size={16} />
             <span className="sidebar-link-label">{tr("浏览器")}</span>
           </button>
           <button
@@ -369,7 +369,7 @@ export function WorkspaceSidebar({
             aria-label="claude.ai"
             title={tr("打开 claude.ai")}
           >
-            <img src={claudeLogo} width="18" height="18" alt="" />
+            <img src={claudeLogo} width="15" height="15" alt="" />
           </button>
         </div>
         {accountDesktops ? (
@@ -389,7 +389,7 @@ export function WorkspaceSidebar({
               onClick={onClaudeDesktop}
               disabled={!running || busy}
             >
-              <Monitor size={17} />
+              <Monitor size={16} strokeWidth={1.7} />
               <span className="sidebar-link-label">Claude Desktop</span>
               {defaultDesktopRunning ? <span className="account-desktop-status" aria-hidden="true">●</span> : null}
             </button>
@@ -411,13 +411,13 @@ export function WorkspaceSidebar({
         )}
         <button className={`sidebar-link ${claudeAccountsOpen ? "selected" : ""}`} onClick={onClaudeAccounts}
           aria-current={claudeAccountsOpen ? "page" : undefined} title={tr("Claude 账号管理")}>
-          <ClawdNavIcon size={17} /><span className="sidebar-link-label">{tr("Claude 账号管理")}</span>
+          <ClawdNavIcon size={16} /><span className="sidebar-link-label">{tr("Claude 账号管理")}</span>
         </button>
         {(plugins || onTailscale) && (
           <>
             <div className="sidebar-nav-divider" aria-hidden="true" />
             {plugins && <HostPluginsNav open={plugins.open} onOpen={plugins.onOpen} />}
-            {onTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><TailscaleNavIcon size={17} /><span className="sidebar-link-label">Tailscale</span></button>}
+            {onTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><TailscaleNavIcon size={16} /><span className="sidebar-link-label">Tailscale</span></button>}
             {plugins?.pages?.length > 0 && (
               <PluginPagesNav
                 pages={plugins.pages}
@@ -562,7 +562,7 @@ export function WorkspaceSidebar({
                     onProjectSelect(path);
                   }}
                 >
-                  {expanded ? <FolderOpen size={16} /> : <Folder size={16} />}
+                  {expanded ? <FolderOpen size={16} strokeWidth={1.7} /> : <Folder size={16} strokeWidth={1.7} />}
                   <span>{project}</span>
                   {pinned && <Pin size={11} className="project-pin" aria-label={tr("已置顶")} />}
                 </button>

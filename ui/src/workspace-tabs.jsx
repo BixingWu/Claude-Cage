@@ -22,10 +22,10 @@ import { useTranslation } from "./interface-language.mjs";
 
 export function TabIcon({ kind, favicon, agent, accountNumber, size = 16 }) {
   const [failed, setFailed] = useState("");
-  if (kind === "terminal" && agent) return <AgentIcon accountNumber={accountNumber} size={Math.max(20, size)} />;
-  if (kind === "terminal") return <TerminalSquare size={Math.max(20, size)} />;
-  if (kind === "editor") return <FileCode2 size={size} />;
-  if (kind === "browser-settings") return <Settings size={size} />;
+  if (kind === "terminal" && agent) return <AgentIcon accountNumber={accountNumber} size={size} />;
+  if (kind === "terminal") return <TerminalSquare size={size} strokeWidth={1.7} />;
+  if (kind === "editor") return <FileCode2 size={size} strokeWidth={1.7} />;
+  if (kind === "browser-settings") return <Settings size={size} strokeWidth={1.7} />;
   if (typeof favicon === "string" && favicon.length <= 8192 &&
       /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(favicon) && failed !== favicon)
     return <img src={favicon} className="tab-favicon" alt="" width={size} height={size}

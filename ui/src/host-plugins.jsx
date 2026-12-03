@@ -463,7 +463,7 @@ export function HostPluginsNav({ open, onOpen }) {
   const tr = useTranslation();
   return (
     <button className="sidebar-link host-plugins-entry" onClick={onOpen} aria-expanded={open} aria-controls="plugin-sidebar">
-      <Blocks size={17} /><span className="sidebar-link-label">{tr("插件")}</span><ChevronRight size={15} className="trailing-icon" />
+      <Blocks size={16} strokeWidth={1.7} /><span className="sidebar-link-label">{tr("插件")}</span><ChevronRight size={14} className="trailing-icon" />
     </button>
   );
 }

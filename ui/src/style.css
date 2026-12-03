@@ -3773,14 +3773,106 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
   max-width: 100%;
 }
 .sidebar-link.selected::before,
-.sidebar-browser-row.selected::before {
+.sidebar-browser-row.selected::before,
+.account-desktop-row.active::before {
   width: 2px;
+  top: 7px;
+  bottom: 7px;
   background: var(--accent);
+}
+
+/* Unified 16px optical icon grid & razor-straight left/right sidebar rails */
+.sidebar-link {
+  min-height: 33px;
+  padding: 6px 8px 6px 10px;
+  gap: 10px;
+}
+.sidebar-link > .trailing-icon {
+  margin-inline-end: 2px;
+  color: var(--muted);
+  opacity: 0.72;
+}
+.sidebar-browser-row {
+  padding-inline-end: 4px;
+}
+.sidebar-browser-row > .sidebar-link {
+  padding-inline-end: 6px;
+}
+.sidebar-claude-shortcut {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  margin-right: 0;
+}
+.sidebar-section-heading {
+  height: 30px;
+  padding-inline: 10px 4px;
+}
+.sidebar-section-heading .icon-button {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+.project-heading {
+  padding-inline-end: 4px;
+}
+.project-disclosure {
+  padding: 6px 6px 6px 10px;
+  min-height: 33px;
+  gap: 10px;
+}
+.project-heading > .icon-button {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+/* Align tree guide lines directly under the center of 16px parent icons (10 + 8 = 18px) */
+.account-desktop-list {
+  margin: 2px 0 4px 17.5px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--line-subtle);
+}
+.account-desktop-list .account-desktop-row {
+  min-height: 32px;
+  margin-bottom: 1px;
+}
+.account-desktop-list .account-desktop-row > .sidebar-link,
+.account-desktop-list .desktop-create > .sidebar-link {
+  min-height: 32px;
+  padding: 5px 8px 5px 10px;
+  gap: 9px;
+}
+.account-desktop-list .desktop-create-plus {
+  width: 16px;
+  height: 16px;
+  padding: 0.5px;
+  box-sizing: border-box;
+}
+.sidebar-tabs {
+  margin: 2px 0 4px 17.5px;
+  padding: 0 0 0 8px;
+  border-left: 1px solid var(--line-subtle);
+}
+.sidebar-tab {
+  min-height: 32px;
+  margin-bottom: 1px;
+}
+.sidebar-tab > :is(button[role="tab"], .sidebar-session) {
+  min-height: 32px;
+  padding: 5px 8px;
+  gap: 9px;
+}
+.project-session-toggle {
+  width: calc(100% - 25.5px);
+  margin: 0 0 4px 25.5px;
+  padding: 5px 8px 5px 33px;
 }
 
 /* Monochrome sidebar micro-icon visual harmony */
 .sidebar-navigation .sidebar-link > svg,
-.account-desktop-list .sidebar-link > svg {
+.account-desktop-list .sidebar-link > svg,
+.sidebar-tabs .sidebar-session > svg,
+.sidebar-tabs button[role="tab"] > svg {
   opacity: 0.78;
   transition: opacity 120ms ease, color 120ms ease;
 }
@@ -3788,7 +3880,11 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 .sidebar-navigation .sidebar-link.selected > svg,
 .sidebar-browser-row.selected > .sidebar-link > svg,
 .account-desktop-row.active > .sidebar-link > svg,
-.account-desktop-row:hover > .sidebar-link > svg {
+.account-desktop-row:hover > .sidebar-link > svg,
+.sidebar-tab:hover .sidebar-session > svg,
+.sidebar-tab.active .sidebar-session > svg,
+.sidebar-tab:hover button[role="tab"] > svg,
+.sidebar-tab.active button[role="tab"] > svg {
   opacity: 1;
 }
 .sidebar-claude-shortcut img {
