@@ -35,7 +35,12 @@ import {
   systemCodeFont,
   themeVariables,
 } from "./appearance-state.mjs";
-import { useTranslation } from "./interface-language.mjs";
+import { activeInterfaceLanguage, useTranslation } from "./interface-language.mjs";
+import {
+  SIDEBAR_VISIBILITY_EVENT,
+  readSidebarVisibility,
+  writeSidebarVisibility,
+} from "./sidebar-visibility.mjs";
 
 const codeFontSuggestions = ["SF Mono", "Menlo", "Monaco", "JetBrains Mono"];
 const windowsCodeFontSuggestions = ["Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono"];
@@ -661,6 +666,21 @@ export function AppearanceSettings() {
     [syncError, setSyncError] = useState(""),
     [synced, setSynced] = useState(false),
     [themeError, setThemeError] = useState("");
+  const [sidebarVisibility, setSidebarVisibility] = useState(() => readSidebarVisibility());
+  useEffect(() => {
+    const syncVisibility = (event) => setSidebarVisibility(event.detail || readSidebarVisibility());
+    window.addEventListener(SIDEBAR_VISIBILITY_EVENT, syncVisibility);
+    return () => window.removeEventListener(SIDEBAR_VISIBILITY_EVENT, syncVisibility);
+  }, []);
+  const toggleSidebarItem = (key, checked) => {
+    setSidebarVisibility(writeSidebarVisibility({ [key]: checked }));
+  };
+  const copyLocal = (zh, en, zhTW) => {
+    const lang = activeInterfaceLanguage();
+    if (lang === "zh-TW") return zhTW || zh;
+    if (lang === "zh-CN") return zh;
+    return en;
+  };
   const patch = (delta) => update((previous) => ({ ...previous, ...delta }));
   const sync = async () => {
     setSyncing(true);
@@ -866,6 +886,81 @@ export function AppearanceSettings() {
               </button>
             </div>
           </div>
+        </div>
+        <h4>{copyLocal("侧栏导航显示", "Sidebar Navigation", "側欄導覽顯示")}</h4>
+        <div className="settings-card">
+          <SettingRow
+            label={copyLocal("SSH 主机", "SSH Host", "SSH 主機")}
+            description={copyLocal(
+              "用于连接远端部署了 Cage 的 Linux 服务器；仅使用本机环境时可隐藏。",
+              "Connect to remote Linux servers running Cage; hide when using local mode only.",
+              "用於連接遠端部署了 Cage 的 Linux 伺服器；僅使用本機環境時可隱藏。",
+            )}
+          >
+            <label className="appearance-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={copyLocal("显示 SSH 主机", "Show SSH Host", "顯示 SSH 主機")}
+                checked={sidebarVisibility.ssh}
+                onChange={(e) => toggleSidebarItem("ssh", e.target.checked)}
+              />
+            </label>
+          </SettingRow>
+          <SettingRow
+            label={copyLocal("浏览器", "Browser", "瀏覽器")}
+            description={copyLocal(
+              "内置隔离浏览器与 claude.ai 快捷入口。",
+              "Built-in isolated browser and claude.ai shortcut.",
+              "內建隔離瀏覽器與 claude.ai 快捷入口。",
+            )}
+          >
+            <label className="appearance-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={copyLocal("显示浏览器", "Show Browser", "顯示瀏覽器")}
+                checked={sidebarVisibility.browser}
+                onChange={(e) => toggleSidebarItem("browser", e.target.checked)}
+              />
+            </label>
+          </SettingRow>
+          <SettingRow
+            label={copyLocal("插件", "Plugins", "外掛")}
+            description={copyLocal(
+              "本机与环境插件扩展入口。",
+              "Host and environment plugin extensions.",
+              "本機與環境外掛擴充入口。",
+            )}
+          >
+            <label className="appearance-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={copyLocal("显示插件", "Show Plugins", "顯示外掛")}
+                checked={sidebarVisibility.plugins}
+                onChange={(e) => toggleSidebarItem("plugins", e.target.checked)}
+              />
+            </label>
+          </SettingRow>
+          <SettingRow
+            label="Tailscale"
+            description={copyLocal(
+              "私有组网状态与控制入口。",
+              "Private mesh network status and controls.",
+              "私有組網狀態與控制入口。",
+            )}
+          >
+            <label className="appearance-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={copyLocal("显示 Tailscale", "Show Tailscale", "顯示 Tailscale")}
+                checked={sidebarVisibility.tailscale}
+                onChange={(e) => toggleSidebarItem("tailscale", e.target.checked)}
+              />
+            </label>
+          </SettingRow>
         </div>
       </fieldset>
       {(error || syncError) && (

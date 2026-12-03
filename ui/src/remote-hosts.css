@@ -17,15 +17,16 @@
 .client-error { display:flex; align-items:center; gap:12px; justify-content:space-between; margin:12px; }
 .ssh-sidebar { width:var(--sidebar-width); flex:0 0 var(--sidebar-width); min-width:0; }
 .ssh-sidebar-body { overflow:auto; min-height:0; padding-bottom:16px; }
-.ssh-list-heading { margin:12px 0 4px; padding-left:6px; display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:.82rem; }
+.ssh-list-heading { margin:12px 0 6px; padding:0 2px 0 6px; display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:.8125rem; font-weight:550; }
 .ssh-list-heading > span { margin-inline-end:auto; }
-.ssh-list-heading button { flex:none; }
+.ssh-list-heading button { flex:none; width:26px; height:26px; min-height:26px; }
+.ssh-sidebar-body > button { width:100%; min-height:34px; border-radius:8px; }
 .ssh-host-item { border-radius: 10px; margin-bottom: 4px; transition: background-color var(--duration-fast) var(--ease-out); }
 .ssh-host-item.is-selected { background: color-mix(in srgb, var(--selected) 55%, var(--paper)); border: 1px solid var(--line-subtle); }
 .ssh-host-row { position: relative; display:flex; width:100%; align-items:center; gap:8px; text-align:left; padding:8px 10px; border:0; border-radius:8px; background:transparent; color:var(--ink); }
 .ssh-host-row.selected { background:var(--selected); color:var(--strong); }
 .ssh-host-item.is-selected .ssh-host-row.selected { background:transparent; }
-.ssh-host-row.selected::before { content:""; position:absolute; inset-inline-start:2px; top:8px; bottom:8px; width:3px; border-radius:999px; background:var(--accent); }
+.ssh-host-row.selected::before { content:""; position:absolute; inset-inline-start:2px; top:7px; bottom:7px; width:2px; border-radius:999px; background:var(--accent); }
 .ssh-host-row > span { flex:1; min-width:0; }
 .ssh-host-row strong, .ssh-host-row small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .ssh-host-row strong { font-weight:550; }.ssh-host-row small { margin-top:1px; color:var(--muted); font-size:.8rem; }

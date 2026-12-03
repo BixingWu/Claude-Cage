@@ -31,6 +31,12 @@ import { WorkspaceTabs } from "./workspace-tabs";
 import { SESSION_PREVIEW_LIMIT, previewSessionRows, projectSessionRows, sessionKey, unassignedTerminalTabs } from "./session-order.mjs";
 import { AccountMenu } from "./account";
 import { useSSHNavigation } from "./remote-hosts";
+import { isRemoteClient } from "./client-context.mjs";
+import {
+  SIDEBAR_VISIBILITY_EVENT,
+  readSidebarVisibility,
+  resolveSidebarVisibility,
+} from "./sidebar-visibility.mjs";
 import { useTranslation } from "./interface-language.mjs";
 
 function ProjectActionMenu({
@@ -268,6 +274,18 @@ export function WorkspaceSidebar({
 }) {
   const tr = useTranslation();
   const ssh = useSSHNavigation();
+  const [sidebarPrefs, setSidebarPrefs] = useState(() => readSidebarVisibility());
+  useEffect(() => {
+    const syncPrefs = (event) => setSidebarPrefs(event.detail || readSidebarVisibility());
+    window.addEventListener(SIDEBAR_VISIBILITY_EVENT, syncPrefs);
+    return () => window.removeEventListener(SIDEBAR_VISIBILITY_EVENT, syncPrefs);
+  }, []);
+  const navVisibility = resolveSidebarVisibility(sidebarPrefs, { remoteActive: isRemoteClient() });
+  const showSSH = Boolean(ssh && navVisibility.ssh);
+  const showBrowser = navVisibility.browser;
+  const showPlugins = Boolean(plugins && navVisibility.plugins);
+  const showTailscale = Boolean(onTailscale && navVisibility.tailscale);
+  const showSecondaryNav = showPlugins || showTailscale;
   const [collapsed, setCollapsed] = useState({});
   const [allSessionsShown, setAllSessionsShown] = useState({});
   const [projectMenu, setProjectMenu] = useState(null);
@@ -350,28 +368,30 @@ export function WorkspaceSidebar({
         </button>
       </div>
       <nav className="sidebar-navigation" aria-label={tr("主导航")}>
-        {ssh && <button className="sidebar-link ssh-navigation" onClick={ssh.open} aria-label={tr("SSH 主机")}><Server size={16} strokeWidth={1.7} /><span className="sidebar-link-label">SSH</span></button>}
-        <div className={`sidebar-browser-row ${!desktopOpen && !home && tabs.some((tab) => tab.id === active && tab.kind !== "terminal") ? "selected" : ""}`}>
-          <button
-            className="sidebar-link"
-            onClick={onBrowser}
-            disabled={!ready || busy}
-            aria-label={tr("打开浏览器")}
-            title={tr("打开浏览器")}
-          >
-            <ChromeNavIcon size={16} />
-            <span className="sidebar-link-label">{tr("浏览器")}</span>
-          </button>
-          <button
-            className="icon-button sidebar-claude-shortcut"
-            onClick={onClaudeWeb}
-            disabled={!ready || busy}
-            aria-label="claude.ai"
-            title={tr("打开 claude.ai")}
-          >
-            <img src={claudeLogo} width="15" height="15" alt="" />
-          </button>
-        </div>
+        {showSSH && <button className="sidebar-link ssh-navigation" onClick={ssh.open} aria-label={tr("SSH 主机")}><Server size={16} strokeWidth={1.7} /><span className="sidebar-link-label">SSH</span></button>}
+        {showBrowser && (
+          <div className={`sidebar-browser-row ${!desktopOpen && !home && tabs.some((tab) => tab.id === active && tab.kind !== "terminal") ? "selected" : ""}`}>
+            <button
+              className="sidebar-link"
+              onClick={onBrowser}
+              disabled={!ready || busy}
+              aria-label={tr("打开浏览器")}
+              title={tr("打开浏览器")}
+            >
+              <ChromeNavIcon size={16} />
+              <span className="sidebar-link-label">{tr("浏览器")}</span>
+            </button>
+            <button
+              className="icon-button sidebar-claude-shortcut"
+              onClick={onClaudeWeb}
+              disabled={!ready || busy}
+              aria-label="claude.ai"
+              title={tr("打开 claude.ai")}
+            >
+              <img src={claudeLogo} width="15" height="15" alt="" />
+            </button>
+          </div>
+        )}
         {accountDesktops ? (
           <DesktopList
             model={accountDesktops}
@@ -413,12 +433,12 @@ export function WorkspaceSidebar({
           aria-current={claudeAccountsOpen ? "page" : undefined} title={tr("Claude 账号管理")}>
           <ClawdNavIcon size={16} /><span className="sidebar-link-label">{tr("Claude 账号管理")}</span>
         </button>
-        {(plugins || onTailscale) && (
+        {showSecondaryNav && (
           <>
             <div className="sidebar-nav-divider" aria-hidden="true" />
-            {plugins && <HostPluginsNav open={plugins.open} onOpen={plugins.onOpen} />}
-            {onTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><TailscaleNavIcon size={16} /><span className="sidebar-link-label">Tailscale</span></button>}
-            {plugins?.pages?.length > 0 && (
+            {showPlugins && <HostPluginsNav open={plugins.open} onOpen={plugins.onOpen} />}
+            {showTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><TailscaleNavIcon size={16} /><span className="sidebar-link-label">Tailscale</span></button>}
+            {showPlugins && plugins?.pages?.length > 0 && (
               <PluginPagesNav
                 pages={plugins.pages}
                 selected={plugins.pageOpen}
