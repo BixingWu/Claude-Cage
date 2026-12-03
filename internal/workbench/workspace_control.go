@@ -130,7 +130,12 @@ func readLimitedBody(r *http.Request, limit int64) ([]byte, error) {
 func (s *Server) readSavedAppearance() Appearance {
 	a := defaultAppearance()
 	if raw, err := os.ReadFile(filepath.Join(s.profile, "appearance.json")); err == nil {
-		_ = json.Unmarshal(raw, &a)
+		loaded := defaultAppearance()
+		loaded.Light.Colors, loaded.Light.Terminal = nil, nil
+		loaded.Dark.Colors, loaded.Dark.Terminal = nil, nil
+		if json.Unmarshal(raw, &loaded) == nil {
+			return loaded
+		}
 	}
 	return a
 }

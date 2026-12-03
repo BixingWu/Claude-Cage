@@ -446,7 +446,7 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.22);
   transition: transform 160ms var(--ease-out);
 }
-.claude-participation input:checked + .claude-switch-track { background: var(--quota-seven); }
+.claude-participation input:checked + .claude-switch-track { background: var(--accent); }
 .claude-participation input:checked + .claude-switch-track::before { transform: translateX(14px); }
 .claude-participation input:focus-visible + .claude-switch-track { outline: 2px solid var(--focus); outline-offset: 3px; }
 .claude-participation:has(:disabled) { opacity: 0.6; cursor: default; }
