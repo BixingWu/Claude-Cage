@@ -1,0 +1,378 @@
+name: Build and Publish ClaudeCage Fork Release
+
+on:
+  push:
+    tags:
+      - 'v*-custom*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag name (e.g. v0.2.4-custom.1; defaults to v<VERSION>-custom)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository != 'Lee-xeo/Claude-Cage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Determine release tag and run repository checks
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          node scripts/check-version.mjs
+          node scripts/check-native-actions.mjs
+          node scripts/check-repository-files.mjs
+          node scripts/check-script-syntax.mjs
+          version=$(tr -d '\r\n' < VERSION)
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            tag="$REF_NAME"
+          elif [[ -n "$INPUT_TAG" ]]; then
+            tag="$INPUT_TAG"
+          else
+            tag="v${version}-custom"
+          fi
+          [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Invalid tag: $tag" >&2; exit 1; }
+          printf 'tag=%s\nversion=%s\n' "$tag" "$version" >> "$GITHUB_OUTPUT"
+
+  macos-arm64:
+    if: github.repository != 'Lee-xeo/Claude-Cage'
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/tailnet/go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Run frontend and Go checks
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui test
+          npm --prefix ui run lint
+          go test ./internal/uilocale ./internal/workbench
+      - name: Build and package macOS Apple Silicon DMG
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          bash scripts/package-macos-fork.sh --tag "$RELEASE_TAG" --output-dir "$PWD/_output/upload-macos-arm64"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fork-release-macos-arm64
+          path: |
+            _output/upload-macos-arm64/ClaudeCage-*-macos-arm64.dmg
+            _output/upload-macos-arm64/mihomo-*-source.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+
+  macos-intel:
+    if: github.repository != 'Lee-xeo/Claude-Cage'
+    needs: prepare
+    continue-on-error: true
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/tailnet/go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install Intel runtime build dependencies
+        run: |
+          brew install glib gettext pcre2 libffi pixman pkgconf meson ninja
+          brew upgrade glib gettext pcre2
+      - name: Describe Intel runtime cache key
+        id: runtime-inputs
+        run: |
+          {
+            xcrun --show-sdk-version
+            xcrun clang --version | head -n 1
+            python3 -c 'import sys; print("python", *sys.version_info[:2])'
+            brew list --versions pixman libffi gettext pkgconf meson ninja
+          } > "$RUNNER_TEMP/intel-runtime-inputs"
+          printf 'digest=%s\n' "$(shasum -a 256 "$RUNNER_TEMP/intel-runtime-inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: _output/intel-runtime
+          key: fork-intel-runtime-${{ hashFiles('scripts/build-intel-macos-runtime.sh') }}-${{ steps.runtime-inputs.outputs.digest }}
+      - name: Build and package macOS Intel DMG
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          CAGE_BUILD_PYTHON: python3
+          CAGE_BUILD_JOBS: '4'
+        run: |
+          bash scripts/package-macos-fork.sh --tag "$RELEASE_TAG" --output-dir "$PWD/_output/upload-macos-amd64"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fork-release-macos-amd64
+          path: |
+            _output/upload-macos-amd64/ClaudeCage-*-macos-amd64.dmg
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+
+  windows-amd64:
+    if: github.repository != 'Lee-xeo/Claude-Cage'
+    needs: prepare
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/windows-toolchain
+        with:
+          corresponding-sources: true
+      - name: Build, test and package Windows installer
+        env:
+          CAGE_BUILD_REF: ${{ github.sha }}
+        run: ./scripts/ci-windows-build.ps1
+      - name: Stage Windows release assets
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          CAGE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $sourceDir = "_output/releases/$env:CAGE_VERSION/windows"
+          $uploadDir = "_output/upload-windows-amd64"
+          New-Item -ItemType Directory -Path $uploadDir -Force | Out-Null
+          $installer = Join-Path $sourceDir "Cage-$env:CAGE_VERSION-windows-amd64-setup-unsigned.exe"
+          if (-not (Test-Path -LiteralPath $installer)) {
+            throw "Expected Windows installer not found: $installer"
+          }
+          Copy-Item -LiteralPath $installer -Destination (Join-Path $uploadDir "ClaudeCage-$env:RELEASE_TAG-windows-amd64-setup.exe") -Force
+          Get-ChildItem -LiteralPath $sourceDir -Filter '*-source.tar.gz' | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $uploadDir -Force
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fork-release-windows-amd64
+          path: _output/upload-windows-amd64/*
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+
+  linux-amd64:
+    if: github.repository != 'Lee-xeo/Claude-Cage'
+    needs: prepare
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    container:
+      image: ubuntu:22.04
+      options: --init --dns 1.1.1.1 --dns 8.8.8.8 --security-opt seccomp=unconfined --security-opt systempaths=unconfined --security-opt apparmor=unconfined
+    steps:
+      - name: Install Linux build and verification dependencies
+        run: |
+          printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::ForceIPv4 "true";\n' > /etc/apt/apt.conf.d/80-ci-retries
+          cat <<'EOF' > /etc/apt/cage-ubuntu-mirrors.txt
+          http://mirrors.edge.kernel.org/ubuntu/
+          http://mirrors.mit.edu/ubuntu/
+          http://mirror.math.princeton.edu/pub/ubuntu/
+          http://azure.archive.ubuntu.com/ubuntu/
+          http://archive.ubuntu.com/ubuntu/
+          EOF
+          sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu/?#mirror+file:/etc/apt/cage-ubuntu-mirrors.txt#g' /etc/apt/sources.list
+          apt-get -o APT::Update::Error-Mode=any update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libjson-glib-dev dpkg-dev curl ca-certificates git qemu-system-x86 qemu-utils ovmf openssh-client iproute2 dbus-x11 xvfb xauth fonts-noto-cjk zsh sudo tzdata
+          useradd -m -s /bin/bash cage
+          echo "cage ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/cage
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Trust checkout directory inside container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/tailnet/go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build, verify and stage Linux Debian package
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          CAGE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          bash scripts/build-linux.sh
+          bash scripts/package-linux.sh --skip-build
+          bash scripts/test-linux-install.sh "_output/releases/$CAGE_VERSION/linux/Cage-$CAGE_VERSION-linux-amd64.deb"
+          mkdir -p _output/upload-linux-amd64
+          cp "_output/releases/$CAGE_VERSION/linux/Cage-$CAGE_VERSION-linux-amd64.deb" \
+             "_output/upload-linux-amd64/ClaudeCage-$RELEASE_TAG-linux-amd64.deb"
+          cp _output/releases/"$CAGE_VERSION"/linux/mihomo-*-source.tar.gz _output/upload-linux-amd64/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fork-release-linux-amd64
+          path: _output/upload-linux-amd64/*
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+
+  publish:
+    if: >-
+      always() &&
+      github.repository != 'Lee-xeo/Claude-Cage' &&
+      needs.prepare.result == 'success' &&
+      needs.macos-arm64.result == 'success' &&
+      needs.windows-amd64.result == 'success' &&
+      needs.linux-amd64.result == 'success'
+    needs: [prepare, macos-arm64, macos-intel, windows-amd64, linux-amd64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-release-macos-arm64
+          path: _output/publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-release-windows-amd64
+          path: _output/publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-release-linux-amd64
+          path: _output/publish
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: fork-release-macos-amd64
+          path: _output/publish
+      - name: Generate SHA256SUMS and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          CAGE_VERSION: ${{ needs.prepare.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd _output/publish
+          rm -f SHA256SUMS
+          shopt -s nullglob
+          files=(ClaudeCage-* mihomo-*-source.tar.gz qemu-*-source.tar.gz)
+          ((${#files[@]} > 0)) || { echo 'No release files staged.' >&2; exit 1; }
+          sha256sum "${files[@]}" > SHA256SUMS
+
+          arm64_dmg="ClaudeCage-${RELEASE_TAG}-macos-arm64.dmg"
+          intel_dmg="ClaudeCage-${RELEASE_TAG}-macos-amd64.dmg"
+          win_exe="ClaudeCage-${RELEASE_TAG}-windows-amd64-setup.exe"
+          linux_deb="ClaudeCage-${RELEASE_TAG}-linux-amd64.deb"
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "# ClaudeCage ${RELEASE_TAG}"
+            echo
+            echo "基于上游 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) \`v${CAGE_VERSION}\` 定制的个人增强发行版（Community Fork Build）。"
+            echo
+            echo "## 平台下载 / Downloads"
+            echo
+            echo "| 平台 / Platform | 安装包 / Installer |"
+            echo "| --- | --- |"
+            [[ -f "$arm64_dmg" ]] && echo "| **macOS (Apple Silicon, M1–M4)** | [\`${arm64_dmg}\`](https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${arm64_dmg}) |"
+            [[ -f "$intel_dmg" ]] && echo "| **macOS (Intel, x86_64)** | [\`${intel_dmg}\`](https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${intel_dmg}) |"
+            [[ -f "$win_exe" ]] && echo "| **Windows 10 22H2 / 11 (x64)** | [\`${win_exe}\`](https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${win_exe}) |"
+            [[ -f "$linux_deb" ]] && echo "| **Linux (Ubuntu 22.04/24.04, Debian 12 amd64)** | [\`${linux_deb}\`](https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${linux_deb}) |"
+            echo
+            echo "## 相比上游 v${CAGE_VERSION} 的主要增强"
+            echo
+            echo "- **统一 Claude 陶土橙视觉体系**：默认采用 Claude 暖炭黑 + 陶土橙（\`#D97757\` / \`#C6613F\`）配色、像素风 Clawd 应用图标，保留运行状态语义绿（\`#4EAD7B\`）。"
+            echo "- **侧栏更新中心**：自动隐藏、有更新时在左下角浮现，支持一键更新 VM 内的 **Claude Desktop**、**Claude Code CLI** 与环境组件，并可查看/忽略上游 Cage 新版本。"
+            echo "- **单色 16px 侧栏微图标与防误触三点菜单**：Chrome / Clawd / Tailscale 单色图标统一对齐；Claude Desktop 实例行与项目会话行的悬停操作收敛为最右侧 \`...\` 菜单，防止切换时误触关闭或删除。"
+            echo "- **可定制侧栏导航与清爽标题栏**：可在「设置 → 外观」中开关 SSH Host（默认隐藏）、Browser、Plugins、Tailscale；隐藏 macOS 左上角红绿灯旁冗余窗口标题文字。"
+            echo "- **完整英文界面 + 高清无损 VNC 显示**：支持 \`en\` 英文界面语言，优化 HiDPI 偶数分辨率、无损本地 VNC、鼠标光标缩放与客机字体渲染。"
+            echo
+            echo "## 安装说明（社区未公证构建必看）"
+            echo
+            echo "### macOS"
+            echo "1. 打开 \`.dmg\`，将 **ClaudeCage.app** 拖入 **Applications（应用程序）**。"
+            echo "2. 因社区 Fork 构建未购买商业 Apple Developer ID 签名与公证，首次打开前请在终端执行一行命令解除下载隔离属性："
+            echo '```bash'
+            echo 'xattr -dr com.apple.quarantine /Applications/ClaudeCage.app'
+            echo '```'
+            echo "3. 之后直接从「应用程序」启动即可。"
+            echo
+            echo "### Windows (x64)"
+            echo "1. 下载并运行 \`${win_exe}\`。"
+            echo "2. 若 Windows Defender SmartScreen 弹出未签名提示，点击 **更多信息 (More info)** → **仍要运行 (Run anyway)**。"
+            echo
+            echo "### Linux (Ubuntu / Debian amd64)"
+            echo '```bash'
+            echo "sudo apt install ./${linux_deb}"
+            echo '```'
+            echo
+            echo "---"
+            echo
+            echo "> **说明**：本发行版已关闭上游自动覆盖更新，以防误覆盖定制版本。校验文件 \`SHA256SUMS\` 与随附的开源代理/虚拟化组件对应源码包（\`mihomo\` / \`qemu\`）一并附在下方 Assets 中。上游项目版权与架构归 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) 所有。"
+          } > "$notes"
+
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --repo "$REPO" \
+              --title "ClaudeCage ${RELEASE_TAG}" \
+              --notes-file "$notes"
+            gh release upload "$RELEASE_TAG" --repo "$REPO" --clobber "${files[@]}" SHA256SUMS
+          else
+            gh release create "$RELEASE_TAG" --repo "$REPO" \
+              --title "ClaudeCage ${RELEASE_TAG}" \
+              --notes-file "$notes" \
+              "${files[@]}" SHA256SUMS
+          fi

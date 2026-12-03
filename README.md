@@ -18,6 +18,29 @@
 
 </div>
 
+## ClaudeCage 定制版下载（Personal Fork）
+
+> 本分支（`claude-cage-custom`）基于上游 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) `v0.2.4` 深度定制，通过 GitHub Actions 自动构建并发布跨平台安装包，供需要的朋友直接下载使用。
+
+**直接下载最新版本**：[![Fork Release](https://img.shields.io/github/v/release/BixingWu/Claude-Cage?include_prereleases&label=ClaudeCage%20Fork&color=d97757)](https://github.com/BixingWu/Claude-Cage/releases) 👉 **[前往 Releases 下载安装包](https://github.com/BixingWu/Claude-Cage/releases/latest)**
+
+### 本定制版的主要改动
+- **统一 Claude 陶土橙配色与像素 Clawd 图标**：默认暖炭黑 + 陶土橙（`#D97757` / `#C6613F`），运行状态保持语义绿（`#4EAD7B`）。
+- **侧栏更新中心**：无更新时自动隐藏，有更新时支持一键更新环境内的 **Claude Desktop**、**Claude Code CLI** 与环境组件，并可查看/忽略上游 Cage 新版本。
+- **单色微图标与防误触 `...` 菜单**：统一 16px 单色侧栏图标；Desktop 实例行与项目会话行的操作收敛为最右侧 `...` 悬浮菜单，避免切换时误触关闭/删除。
+- **可定制侧栏导航与清爽标题栏**：可在「设置 → 外观」中自由开关 `SSH Host`（默认隐藏）、`Browser`、`Plugins`、`Tailscale`；隐藏 macOS 左上角红绿灯旁冗余窗口标题。
+- **完整英文界面 + 高清无损 VNC 显示**：支持完整 `en` 界面语言，优化 HiDPI 偶数分辨率、无损本地 VNC、鼠标光标缩放与客机字体渲染。
+
+### 各平台安装提示（社区未公证构建）
+- **macOS (Apple Silicon / Intel)**：下载 `.dmg`，将 `ClaudeCage.app` 拖入「应用程序」后，首次打开前在终端执行一行命令解除下载隔离属性：
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/ClaudeCage.app
+  ```
+- **Windows (x64)**：下载并运行 `-windows-amd64-setup.exe`，若 SmartScreen 提示未签名，点击「更多信息 → 仍要运行」。
+- **Linux (Ubuntu 22.04/24.04, Debian 12 amd64)**：下载 `.deb` 后执行 `sudo apt install ./ClaudeCage-*-linux-amd64.deb`。
+
+---
+
 ## 设计理念
 
 1. **Claude 本身是安全的，但它的运行外壳（harness）及相关程序不是**——包括 Claude Code、Claude Desktop，以及浏览器里接触到的邮件、网页与环境信号。

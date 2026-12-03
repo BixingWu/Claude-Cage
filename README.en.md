@@ -16,6 +16,29 @@
 
 </div>
 
+## Download This Custom Fork (ClaudeCage)
+
+> The `claude-cage-custom` branch is a customized build based on upstream [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) `v0.2.4`, automatically built and published across macOS, Windows, and Linux via GitHub Actions.
+
+**Latest Downloads**: [![Fork Release](https://img.shields.io/github/v/release/BixingWu/Claude-Cage?include_prereleases&label=ClaudeCage%20Fork&color=d97757)](https://github.com/BixingWu/Claude-Cage/releases) 👉 **[Download from GitHub Releases](https://github.com/BixingWu/Claude-Cage/releases/latest)**
+
+### Highlights vs. Upstream `v0.2.4`
+- **Unified Claude Terracotta Theme & Pixel Clawd Icon**: Warm charcoal + terracotta accent (`#D97757` / `#C6613F`) by default, keeping semantic green (`#4EAD7B`) for healthy runtime status.
+- **Sidebar Update Center**: Auto-hides when up to date; surfaces 1-click updates for in-VM **Claude Desktop**, **Claude Code CLI**, and guest tools, plus dismissible notifications for upstream Cage releases.
+- **Monochrome 16px Icons & Anti-Misclick `...` Row Menus**: Unified monochrome sidebar micro-icons and compact `...` overflow popovers on Desktop instances and project sessions to prevent accidental stop/delete clicks.
+- **Customizable Sidebar Navigation & Clean macOS Titlebar**: Toggle `SSH Host` (hidden by default), `Browser`, `Plugins`, and `Tailscale` in **Settings → Appearance**; hides redundant titlebar text next to macOS traffic lights.
+- **Full English UI & Crisp HiDPI Lossless VNC**: Complete `en` locale support, even-dimension HiDPI framebuffer, lossless local VNC, scaled cursors, and crisp guest fonts.
+
+### Quick Install (Community Unsigned Builds)
+- **macOS (Apple Silicon / Intel)**: Open the `.dmg`, drag `ClaudeCage.app` to `Applications`, then clear the download quarantine attribute once in Terminal before first launch:
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/ClaudeCage.app
+  ```
+- **Windows (x64)**: Run `ClaudeCage-*-windows-amd64-setup.exe` (click **More info → Run anyway** if SmartScreen prompts).
+- **Linux (Ubuntu 22.04/24.04, Debian 12 amd64)**: `sudo apt install ./ClaudeCage-*-linux-amd64.deb`
+
+---
+
 ## Design Philosophy
 
 1. **Claude itself is safe, but its runtime harness and surrounding apps are not**—including Claude Code, Claude Desktop, and the emails, web pages, and environment signals exposed inside a browser.
