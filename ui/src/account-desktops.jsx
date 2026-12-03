@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronRight,
   Monitor,
+  MoreHorizontal,
   Columns2,
   Pencil,
   Power,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import RFB from "../.generated/novnc/core/rfb.js";
 import { InlineSelect } from "./inline-select";
+import { RowActionMenu } from "./row-action-menu";
 import { api, native, nativeAvailable } from "./api";
 import { DesktopAccountIcon } from "./sidebar-icons";
 import { BrowserUploads } from "./browser-uploads";
@@ -44,22 +46,6 @@ function DesktopAccountLabel({ account }) {
     <DesktopAccountIcon number={account.number} size={16} />
     <span className="account-desktop-label">{account.label}</span>
   </>;
-}
-
-function DesktopRowAction({ label, icon: Icon, disabled, className = "", onClick, ...props }) {
-  return (
-    <button
-      type="button"
-      className={`icon-button ${className}`.trim()}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      {...props}
-    >
-      <Icon size={14} />
-    </button>
-  );
 }
 
 function DesktopCreateForm({ catalog, accountID, onAccountChange, disabled, pending, onSubmit, onCancel, flat = false }) {
@@ -288,6 +274,7 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
   const { catalog, expanded, panes, pending } = model;
   const [creating, setCreating] = useState(false);
   const [accountID, setAccountID] = useState("");
+  const [rowMenu, setRowMenu] = useState(null);
   const instances = catalog?.instances ?? catalog?.accounts ?? [];
   const multiMode = isMultiDesktopMode(catalog);
   const showDefault = hasDefaultDesktop(catalog);
@@ -298,14 +285,31 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
   const isDefaultRunning = Boolean(defaultEntry.running || defaultRunning);
   const defaultSelected = selected && panes.length === 0;
   const otherInstances = catalog?.supported ? instances.filter((a) => a.id !== "default") : [];
+  const rowDisabled = Boolean(pending) || disabled;
   useEffect(() => {
     setCreating(false);
     setAccountID("");
+    setRowMenu(null);
   }, [multiMode]);
-  const focusRowActions = (event) => {
+  useEffect(() => {
+    if (!expanded) setRowMenu(null);
+  }, [expanded]);
+  const openRowMenu = (id, anchor, point = null) => {
+    setRowMenu((current) => !point && current?.id === id ? null : { id, anchor, point });
+  };
+  const openRowContextMenu = (id, event) => {
+    if (rowDisabled) return;
     event.preventDefault();
-    event.currentTarget.focus();
-    event.currentTarget.parentElement?.querySelector(".terminal-row-actions button:not(:disabled)")?.focus();
+    const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
+    openRowMenu(id, more, { x: event.clientX, y: event.clientY });
+  };
+  const onRowKeyDown = (id, event) => {
+    if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
+      if (rowDisabled) return;
+      event.preventDefault();
+      const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
+      openRowMenu(id, more);
+    }
   };
   const toggleCreate = () => {
     const next = !creating;
@@ -346,10 +350,27 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
       if (isDefaultSole) onDefault();
       else void model.act(sole, "start");
     };
-    const stopSole = (event) => {
-      if (isDefaultSole) onDefaultStop(hasCustomDefault ? sole : null, event.currentTarget);
-      else void model.act(sole, "stop", false, false, event.currentTarget);
+    const stopSole = (anchor) => {
+      if (isDefaultSole) onDefaultStop(hasCustomDefault ? sole : null, anchor);
+      else void model.act(sole, "stop", false, false, anchor);
     };
+    const flatItems = [
+      canCreate && {
+        id: "create",
+        label: tr("新建 Desktop"),
+        icon: Plus,
+        disabled: rowDisabled,
+        onSelect: toggleCreate,
+      },
+      showStop && {
+        id: "stop",
+        label: tr("关闭应用"),
+        icon: Power,
+        disabled: rowDisabled,
+        separatorBefore: canCreate,
+        onSelect: (anchor) => stopSole(anchor),
+      },
+    ].filter(Boolean);
     return (
       <div className="account-desktop-nav">
         <div className={`account-desktop-row ${flatSelected ? "active" : ""}`}>
@@ -358,43 +379,48 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
             className="sidebar-link"
             title={flatDesktopTooltip(sole, tr("默认 Desktop"))}
             aria-current={flatSelected ? "page" : undefined}
-            disabled={Boolean(pending) || disabled}
+            disabled={rowDisabled}
             onClick={openSole}
-            onContextMenu={focusRowActions}
-            onKeyDown={(event) => {
-              if (event.key === "F10" && event.shiftKey) focusRowActions(event);
-            }}
+            onContextMenu={(event) => flatItems.length && openRowContextMenu("flat", event)}
+            onKeyDown={(event) => flatItems.length && onRowKeyDown("flat", event)}
           >
             <Monitor size={16} strokeWidth={1.7} />
             <span className="sidebar-link-label">Claude Desktop</span>
-            {isSolePending || isSoleRunning ? (
-              <span className="account-desktop-status" aria-hidden="true">
-                {isSolePending ? "…" : "●"}
-              </span>
-            ) : null}
           </button>
-          {(showStop || canCreate) && (
-            <div className="terminal-row-actions" role="group" aria-label={tr("{0} 的操作", "Claude Desktop")}>
-              {showStop && (
-                <DesktopRowAction
-                  label={tr("关闭应用")}
-                  icon={Power}
-                  disabled={Boolean(pending) || disabled}
-                  onClick={stopSole}
-                />
+          {(isSolePending || isSoleRunning || flatItems.length > 0) && (
+            <div className="row-action-slot">
+              {(isSolePending || isSoleRunning) && (
+                <span className="account-desktop-status" aria-hidden="true">
+                  {isSolePending ? "…" : "●"}
+                </span>
               )}
-              {canCreate && (
-                <DesktopRowAction
-                  label={tr("新建 Desktop")}
-                  icon={Plus}
-                  aria-expanded={creating}
-                  disabled={Boolean(pending) || disabled}
-                  onClick={toggleCreate}
-                />
+              {flatItems.length > 0 && (
+                <button
+                  type="button"
+                  className="icon-button row-more-button"
+                  aria-label={tr("{0} 的操作", "Claude Desktop")}
+                  title={tr("{0} 的操作", "Claude Desktop")}
+                  aria-haspopup="menu"
+                  aria-expanded={rowMenu?.id === "flat"}
+                  aria-controls={rowMenu?.id === "flat" ? "desktop-row-action-menu" : undefined}
+                  disabled={rowDisabled}
+                  onClick={(event) => openRowMenu("flat", event.currentTarget)}
+                >
+                  <MoreHorizontal size={15} />
+                </button>
               )}
             </div>
           )}
         </div>
+        {rowMenu?.id === "flat" && flatItems.length > 0 && (
+          <RowActionMenu
+            menu={rowMenu}
+            menuId="desktop-row-action-menu"
+            label={tr("{0} 的操作", "Claude Desktop")}
+            items={flatItems}
+            onClose={() => setRowMenu(null)}
+          />
+        )}
         {creating && canCreate && restoreButton}
         {creating && canCreate && (
           <DesktopCreateForm
@@ -410,6 +436,54 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
         )}
       </div>
     );
+  }
+  const buildInstanceItems = (instance, { isDefault = false, running = false, showBeside = false } = {}) => [
+    !isDefault && showBeside && {
+      id: "beside",
+      label: tr("并排打开"),
+      icon: Columns2,
+      disabled: rowDisabled,
+      onSelect: () => model.act(instance, "start", true),
+    },
+    (isDefault ? catalog?.supported && onRename : onRename) && {
+      id: "rename",
+      label: tr("重命名"),
+      icon: Pencil,
+      disabled: rowDisabled,
+      onSelect: () => onRename(instance),
+    },
+    (isDefault ? running && onDefaultStop : running) && {
+      id: "stop",
+      label: tr("关闭"),
+      icon: Power,
+      disabled: rowDisabled,
+      onSelect: (anchor) => isDefault ? onDefaultStop(instance, anchor) : model.act(instance, "stop", false, false, anchor),
+    },
+    showDelete && {
+      id: "delete",
+      label: tr("删除"),
+      icon: Trash2,
+      danger: true,
+      separatorBefore: true,
+      disabled: rowDisabled,
+      onSelect: (anchor) => model.remove(isDefault ? { ...instance, running } : instance, anchor),
+    },
+  ].filter(Boolean);
+  const defaultItems = showDefault ? buildInstanceItems(defaultEntry, { isDefault: true, running: isDefaultRunning }) : [];
+  let activeMenuLabel = "";
+  let activeMenuItems = [];
+  if (expanded && rowMenu) {
+    if (rowMenu.id === "default" && showDefault) {
+      activeMenuLabel = tr("{0} 的操作", title(defaultEntry));
+      activeMenuItems = defaultItems;
+    } else {
+      const target = otherInstances.find((a) => a.id === rowMenu.id);
+      if (target) {
+        const showBeside = panes.length > 0 && !panes.some((p) => p.id === target.id);
+        activeMenuLabel = tr("{0} 的操作", title(target));
+        activeMenuItems = buildInstanceItems(target, { running: Boolean(target.running), showBeside });
+      }
+    }
   }
   const anyChildActive =
     (showDefault && defaultSelected) ||
@@ -436,109 +510,85 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
                 className="sidebar-link"
                 title={title(defaultEntry)}
                 aria-pressed={defaultSelected}
-                disabled={Boolean(pending) || disabled}
+                disabled={rowDisabled}
                 onClick={onDefault}
-                onContextMenu={focusRowActions}
-                onKeyDown={(event) => {
-                  if (event.key === "F10" && event.shiftKey) focusRowActions(event);
-                }}
+                onContextMenu={(event) => defaultItems.length && openRowContextMenu("default", event)}
+                onKeyDown={(event) => defaultItems.length && onRowKeyDown("default", event)}
               >
                 <DesktopAccountLabel account={defaultEntry} />
-                {pending === "default" || isDefaultRunning ? <span className="account-desktop-status" aria-hidden="true">{pending === "default" ? "…" : "●"}</span> : null}
               </button>
-              {((isDefaultRunning && onDefaultStop) || (catalog?.supported && (onRename || showDelete))) && (
-                <div className="terminal-row-actions" role="group" aria-label={tr("{0} 的操作", title(defaultEntry))}>
-                  {isDefaultRunning && onDefaultStop && (
-                    <DesktopRowAction
-                      label={tr("关闭")}
-                      icon={Power}
-                      disabled={Boolean(pending) || disabled}
-                      onClick={(event) => onDefaultStop(defaultEntry, event.currentTarget)}
-                    />
+              {(pending === "default" || isDefaultRunning || defaultItems.length > 0) && (
+                <div className="row-action-slot">
+                  {(pending === "default" || isDefaultRunning) && (
+                    <span className="account-desktop-status" aria-hidden="true">
+                      {pending === "default" ? "…" : "●"}
+                    </span>
                   )}
-                  {catalog?.supported && onRename && (
-                    <DesktopRowAction
-                      label={tr("重命名")}
-                      icon={Pencil}
-                      disabled={Boolean(pending) || disabled}
-                      onClick={() => onRename(defaultEntry)}
-                    />
-                  )}
-                  {showDelete && (
-                    <DesktopRowAction
-                      label={tr("删除")}
-                      icon={Trash2}
-                      className="desktop-delete-action"
-                      disabled={Boolean(pending) || disabled}
-                      onClick={(event) => model.remove({ ...defaultEntry, running: isDefaultRunning }, event.currentTarget)}
-                    />
+                  {defaultItems.length > 0 && (
+                    <button
+                      type="button"
+                      className="icon-button row-more-button"
+                      aria-label={tr("{0} 的操作", title(defaultEntry))}
+                      title={tr("{0} 的操作", title(defaultEntry))}
+                      aria-haspopup="menu"
+                      aria-expanded={rowMenu?.id === "default"}
+                      aria-controls={rowMenu?.id === "default" ? "desktop-row-action-menu" : undefined}
+                      disabled={rowDisabled}
+                      onClick={(event) => openRowMenu("default", event.currentTarget)}
+                    >
+                      <MoreHorizontal size={15} />
+                    </button>
                   )}
                 </div>
               )}
             </div>
           )}
           {otherInstances.map((a) => {
-              const active = selected && panes.some((p) => p.id === a.id);
-              const showBeside = panes.length > 0 && !panes.some((p) => p.id === a.id);
-              const hasRowActions = showBeside || a.running || Boolean(onRename) || showDelete;
-              return (
-                <div className={`account-desktop-row ${active ? "active" : ""}`} key={a.id}>
-                  <button
-                    type="button"
-                    title={title(a) + (a.running ? " " + tr("· 运行中") : " " + tr("· 未启动"))}
-                    aria-label={title(a) + (pending === a.id ? " " + tr("· 处理中") : a.running ? " " + tr("· 运行中") : " " + tr("· 未启动"))}
-                    aria-pressed={active}
-                    className="sidebar-link"
-                    disabled={Boolean(pending) || disabled}
-                    onClick={() => model.act(a, "start")}
-                    onContextMenu={focusRowActions}
-                    onKeyDown={(event) => {
-                      if (event.key === "F10" && event.shiftKey) focusRowActions(event);
-                    }}
-                  >
-                    <DesktopAccountLabel account={a} />
-                    {pending === a.id || a.running ? <span className="account-desktop-status" aria-hidden="true">{pending === a.id ? "…" : "●"}</span> : null}
-                  </button>
-                  {hasRowActions && (
-                    <div className="terminal-row-actions" role="group" aria-label={tr("{0} 的操作", title(a))}>
-                      {showBeside && (
-                        <DesktopRowAction
-                          label={tr("并排打开")}
-                          icon={Columns2}
-                          disabled={Boolean(pending) || disabled}
-                          onClick={() => model.act(a, "start", true)}
-                        />
-                      )}
-                      {a.running && (
-                        <DesktopRowAction
-                          label={tr("关闭")}
-                          icon={Power}
-                          disabled={Boolean(pending) || disabled}
-                          onClick={(event) => model.act(a, "stop", false, false, event.currentTarget)}
-                        />
-                      )}
-                      {onRename && (
-                        <DesktopRowAction
-                          label={tr("重命名")}
-                          icon={Pencil}
-                          disabled={Boolean(pending) || disabled}
-                          onClick={() => onRename(a)}
-                        />
-                      )}
-                      {showDelete && (
-                        <DesktopRowAction
-                          label={tr("删除")}
-                          icon={Trash2}
-                          className="desktop-delete-action"
-                          disabled={Boolean(pending) || disabled}
-                          onClick={(event) => model.remove(a, event.currentTarget)}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            const active = selected && panes.some((p) => p.id === a.id);
+            const showBeside = panes.length > 0 && !panes.some((p) => p.id === a.id);
+            const hasRowActions = showBeside || Boolean(a.running) || Boolean(onRename) || showDelete;
+            return (
+              <div className={`account-desktop-row ${active ? "active" : ""}`} key={a.id}>
+                <button
+                  type="button"
+                  title={title(a) + (a.running ? " " + tr("· 运行中") : " " + tr("· 未启动"))}
+                  aria-label={title(a) + (pending === a.id ? " " + tr("· 处理中") : a.running ? " " + tr("· 运行中") : " " + tr("· 未启动"))}
+                  aria-pressed={active}
+                  className="sidebar-link"
+                  disabled={rowDisabled}
+                  onClick={() => model.act(a, "start")}
+                  onContextMenu={(event) => hasRowActions && openRowContextMenu(a.id, event)}
+                  onKeyDown={(event) => hasRowActions && onRowKeyDown(a.id, event)}
+                >
+                  <DesktopAccountLabel account={a} />
+                </button>
+                {(pending === a.id || a.running || hasRowActions) && (
+                  <div className="row-action-slot">
+                    {(pending === a.id || a.running) && (
+                      <span className="account-desktop-status" aria-hidden="true">
+                        {pending === a.id ? "…" : "●"}
+                      </span>
+                    )}
+                    {hasRowActions && (
+                      <button
+                        type="button"
+                        className="icon-button row-more-button"
+                        aria-label={tr("{0} 的操作", title(a))}
+                        title={tr("{0} 的操作", title(a))}
+                        aria-haspopup="menu"
+                        aria-expanded={rowMenu?.id === a.id}
+                        aria-controls={rowMenu?.id === a.id ? "desktop-row-action-menu" : undefined}
+                        disabled={rowDisabled}
+                        onClick={(event) => openRowMenu(a.id, event.currentTarget)}
+                      >
+                        <MoreHorizontal size={15} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {canCreate && (
             <div className="desktop-create">
               <button
@@ -566,6 +616,15 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
             </div>
           )}
         </div>
+      )}
+      {rowMenu && activeMenuItems.length > 0 && (
+        <RowActionMenu
+          menu={rowMenu}
+          menuId="desktop-row-action-menu"
+          label={activeMenuLabel}
+          items={activeMenuItems}
+          onClose={() => setRowMenu(null)}
+        />
       )}
     </div>
   );

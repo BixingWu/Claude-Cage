@@ -1,5 +1,6 @@
 import { DesktopList } from "./account-desktops";
 import { HostPluginsNav, HostPluginsSidebar, PluginPagesNav } from "./host-plugins";
+import { RowActionMenu } from "./row-action-menu";
 import { shortcut } from "./platform.mjs";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -289,6 +290,7 @@ export function WorkspaceSidebar({
   const [collapsed, setCollapsed] = useState({});
   const [allSessionsShown, setAllSessionsShown] = useState({});
   const [projectMenu, setProjectMenu] = useState(null);
+  const [fallbackDesktopMenu, setFallbackDesktopMenu] = useState(null);
   const sessionBaseline = useRef(new Map());
   const scroll = useRef(null);
   const projectPointer = useRef(null);
@@ -323,6 +325,11 @@ export function WorkspaceSidebar({
   useEffect(() => {
     if (projectMenu && !projects.includes(projectMenu.path)) setProjectMenu(null);
   }, [projectMenu, projects]);
+  useEffect(() => {
+    if (fallbackDesktopMenu && (!defaultDesktopRunning || !onDefaultDesktopStop || accountDesktops)) {
+      setFallbackDesktopMenu(null);
+    }
+  }, [fallbackDesktopMenu, defaultDesktopRunning, onDefaultDesktopStop, accountDesktops]);
   useEffect(() => {
     if (!projectDrag) return;
     const cancel = event => {
@@ -408,23 +415,37 @@ export function WorkspaceSidebar({
               className="sidebar-link"
               onClick={onClaudeDesktop}
               disabled={!running || busy}
+              onContextMenu={(event) => {
+                if (!defaultDesktopRunning || !onDefaultDesktopStop || !running || busy) return;
+                event.preventDefault();
+                const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
+                setFallbackDesktopMenu({ anchor: more, point: { x: event.clientX, y: event.clientY } });
+              }}
             >
               <Monitor size={16} strokeWidth={1.7} />
               <span className="sidebar-link-label">Claude Desktop</span>
-              {defaultDesktopRunning ? <span className="account-desktop-status" aria-hidden="true">●</span> : null}
             </button>
-            {defaultDesktopRunning && onDefaultDesktopStop && (
-              <div className="terminal-row-actions" role="group" aria-label={tr("{0} 的操作", "Claude Desktop")}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={tr("关闭应用")}
-                  title={tr("关闭应用")}
-                  disabled={!running || busy}
-                  onClick={(event) => onDefaultDesktopStop(null, event.currentTarget)}
-                >
-                  <Power size={14} />
-                </button>
+            {defaultDesktopRunning && (
+              <div className="row-action-slot">
+                <span className="account-desktop-status" aria-hidden="true">●</span>
+                {onDefaultDesktopStop && (
+                  <button
+                    type="button"
+                    className="icon-button row-more-button"
+                    aria-label={tr("{0} 的操作", "Claude Desktop")}
+                    title={tr("{0} 的操作", "Claude Desktop")}
+                    aria-haspopup="menu"
+                    aria-expanded={Boolean(fallbackDesktopMenu)}
+                    aria-controls={fallbackDesktopMenu ? "fallback-desktop-action-menu" : undefined}
+                    disabled={!running || busy}
+                    onClick={(event) => {
+                      const anchor = event.currentTarget;
+                      setFallbackDesktopMenu((current) => current ? null : { anchor, point: null });
+                    }}
+                  >
+                    <MoreHorizontal size={15} />
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -738,6 +759,23 @@ export function WorkspaceSidebar({
     <div className="workspace-sidebar-stack">
       {mainSidebar}
       {activeProjectMenu}
+      {fallbackDesktopMenu && defaultDesktopRunning && onDefaultDesktopStop && (
+        <RowActionMenu
+          menu={fallbackDesktopMenu}
+          menuId="fallback-desktop-action-menu"
+          label={tr("{0} 的操作", "Claude Desktop")}
+          items={[
+            {
+              id: "stop",
+              label: tr("关闭应用"),
+              icon: Power,
+              disabled: !running || busy,
+              onSelect: (anchor) => onDefaultDesktopStop(null, anchor),
+            },
+          ]}
+          onClose={() => setFallbackDesktopMenu(null)}
+        />
+      )}
       {plugins && <HostPluginsSidebar visible={plugins.open} model={plugins.model} page={plugins.page} onPage={plugins.onPage}
         onBack={plugins.onBack} onConfirm={plugins.onConfirm} />}
     </div>

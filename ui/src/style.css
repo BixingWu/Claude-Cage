@@ -2154,59 +2154,64 @@ svg {
 .sidebar-tab.ended > button[role="tab"] {
   color: var(--muted);
 }
-.terminal-row-actions {
-  position: absolute;
-  inset-inline-end: 4px;
-  top: 50%;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  padding-inline-start: 16px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, transparent, var(--hover) 16px);
-  visibility: hidden;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(-50%) translateX(4px);
-  transition: opacity 140ms ease, transform 140ms ease;
-}
-.sidebar-tab.active .terminal-row-actions {
-  background: linear-gradient(90deg, transparent, var(--selected) 16px);
-}
-:dir(rtl) .terminal-row-actions {
-  background: linear-gradient(270deg, transparent, var(--hover) 16px);
-}
-:dir(rtl) .sidebar-tab.active .terminal-row-actions {
-  background: linear-gradient(270deg, transparent, var(--selected) 16px);
-}
-.sidebar-tab:is(:hover, :focus-within, :has([aria-expanded="true"])) .terminal-row-actions {
-  visibility: visible;
-  pointer-events: auto;
-  opacity: 1;
-  transform: translateY(-50%);
-}
-.sidebar-tab:is(:hover, :focus-within, :has([aria-expanded="true"])) :is(.tab-pin, .session-activity, .session-owner) {
-  opacity: 0;
-  pointer-events: none;
-}
-.terminal-row-actions > button {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 25px;
-  min-height: 26px;
+.row-action-slot {
+  position: relative;
+  flex: none;
+  width: 26px;
   height: 26px;
+  display: grid;
+  place-items: center;
+}
+.row-action-slot > .account-desktop-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.row-more-button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
   padding: 0;
   color: var(--muted);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
-.terminal-row-actions > button:is(:hover, :focus-visible) {
+.account-desktop-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .row-more-button:not(:disabled),
+.sidebar-tab:is(:hover, :focus-within, :has([aria-expanded="true"])) .row-more-button:not(:disabled) {
+  opacity: 1;
+}
+.account-desktop-row:has(.row-more-button:not(:disabled)):is(:hover, :focus-within, :has([aria-expanded="true"])) .row-action-slot > .account-desktop-status {
+  opacity: 0;
+}
+.account-desktop-row:has([aria-expanded="true"]):not(.active),
+.sidebar-tab:has([aria-expanded="true"]):not(.active) {
+  background: var(--hover);
+}
+.row-more-button:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: var(--paper);
   color: var(--strong);
 }
-.terminal-row-actions > button:focus-visible {
+.row-more-button:focus-visible {
   outline-offset: -2px;
 }
+@media (hover: none) {
+  .row-more-button:not(:disabled) {
+    opacity: 0.72;
+  }
+  .account-desktop-row:has(.row-more-button:not(:disabled)) .row-action-slot > .account-desktop-status {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .terminal-row-actions { transition: none; }
+  .row-more-button,
+  .row-action-slot > .account-desktop-status {
+    transition: none;
+  }
 }
 .workspace-tab-menu {
   position: fixed;
@@ -3835,8 +3840,13 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 .account-desktop-list .account-desktop-row {
   min-height: 32px;
   margin-bottom: 1px;
+  padding-inline-end: 4px;
 }
-.account-desktop-list .account-desktop-row > .sidebar-link,
+.account-desktop-list .account-desktop-row > .sidebar-link {
+  min-height: 32px;
+  padding: 5px 4px 5px 10px;
+  gap: 9px;
+}
 .account-desktop-list .desktop-create > .sidebar-link {
   min-height: 32px;
   padding: 5px 8px 5px 10px;
@@ -3856,10 +3866,11 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 .sidebar-tab {
   min-height: 32px;
   margin-bottom: 1px;
+  padding-inline-end: 4px;
 }
 .sidebar-tab > :is(button[role="tab"], .sidebar-session) {
   min-height: 32px;
-  padding: 5px 8px;
+  padding: 5px 4px 5px 8px;
   gap: 9px;
 }
 .project-session-toggle {

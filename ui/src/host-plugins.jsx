@@ -2,9 +2,10 @@ import { InlineSelect } from "./inline-select";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Blocks, Check, ChevronDown, ChevronRight, CircleAlert, Clock, Copy, Download, FileCode2, Folder, FolderOpen, Globe2,
-  Keyboard, LoaderCircle, Monitor, PanelLeft, Power, RefreshCw, RotateCcw, Search, Settings, ShieldCheck, SquareTerminal, Store, Trash2, TriangleAlert, Wrench,
+  Keyboard, LoaderCircle, Monitor, MoreHorizontal, PanelLeft, Power, RefreshCw, RotateCcw, Search, Settings, ShieldCheck, SquareTerminal, Store, Trash2, TriangleAlert, Wrench,
 } from "lucide-react";
 import { api, writeClipboard } from "./api";
+import { RowActionMenu } from "./row-action-menu";
 import { getClientContext, isRemoteClient, runtimeURL } from "./client-context.mjs";
 import { useWindowVisibility } from "./window-visibility";
 import { sameState } from "./workspace-state.mjs";
@@ -412,51 +413,93 @@ function PluginPageIcon({ src }) {
 
 export function PluginPagesNav({ pages, selected, floatingOpen = [], desktopRunning = {}, disabled = false, onOpen, onDesktopStop }) {
   const tr = useTranslation();
-  return pages.map(page => {
-    const isSelected = !page.floating && selected === page.key;
-    const isFloatingOpen = page.floating && floatingOpen.includes(page.key);
-    if (page.kind === "desktop-app") {
-      const isRunning = Boolean(desktopRunning[page.key]);
-      return (
-        <div key={page.key} className={`account-desktop-row ${isSelected ? "active" : ""}`}>
-          <button
-            className="sidebar-link"
-            aria-current={isSelected ? "page" : undefined}
-            onClick={() => onOpen(page)}
-            aria-label={tr("打开 {0}", (page.title))}
-          >
-            <PluginPageIcon key={page.icon} src={page.icon} />
-            {page.title}
-            {isRunning ? <span className="account-desktop-status" aria-hidden="true">●</span> : null}
-          </button>
-          {isRunning && onDesktopStop && (
-            <div className="terminal-row-actions" role="group" aria-label={tr("{0} 的操作", page.title)}>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={tr("关闭应用")}
-                title={tr("关闭应用")}
-                disabled={disabled}
-                onClick={(event) => onDesktopStop(page, event.currentTarget)}
-              >
-                <Power size={14} />
-              </button>
-            </div>
-          )}
-        </div>
-      );
+  const [rowMenu, setRowMenu] = useState(null);
+  const openRowMenu = (key, anchor, point = null) => {
+    setRowMenu((current) => !point && current?.key === key ? null : { key, anchor, point });
+  };
+  useEffect(() => {
+    if (rowMenu && (!desktopRunning[rowMenu.key] || !pages.some((p) => p.key === rowMenu.key))) {
+      setRowMenu(null);
     }
-    return (
-      <button key={page.key} className={`sidebar-link ${isSelected ? "selected" : ""}`}
-        aria-current={isSelected ? "page" : undefined}
-        aria-pressed={page.floating ? isFloatingOpen : undefined}
-        onClick={() => onOpen(page)} aria-label={tr("打开 {0}", (page.title))} title={page.title}>
-        <PluginPageIcon key={page.icon} src={page.icon} />
-        <span className="sidebar-link-label">{page.title}</span>
-        {isFloatingOpen && <span className="plugin-floating-dot" aria-hidden="true" />}
-      </button>
-    );
-  });
+  }, [rowMenu, desktopRunning, pages]);
+  const activeMenuPage = rowMenu ? pages.find((p) => p.key === rowMenu.key && desktopRunning[p.key]) : null;
+  return (
+    <>
+      {pages.map(page => {
+        const isSelected = !page.floating && selected === page.key;
+        const isFloatingOpen = page.floating && floatingOpen.includes(page.key);
+        if (page.kind === "desktop-app") {
+          const isRunning = Boolean(desktopRunning[page.key]);
+          return (
+            <div key={page.key} className={`account-desktop-row ${isSelected ? "active" : ""}`}>
+              <button
+                className="sidebar-link"
+                aria-current={isSelected ? "page" : undefined}
+                onClick={() => onOpen(page)}
+                aria-label={tr("打开 {0}", (page.title))}
+                onContextMenu={(event) => {
+                  if (!isRunning || !onDesktopStop || disabled) return;
+                  event.preventDefault();
+                  const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
+                  openRowMenu(page.key, more, { x: event.clientX, y: event.clientY });
+                }}
+              >
+                <PluginPageIcon key={page.icon} src={page.icon} />
+                <span className="sidebar-link-label">{page.title}</span>
+              </button>
+              {isRunning && (
+                <div className="row-action-slot">
+                  <span className="account-desktop-status" aria-hidden="true">●</span>
+                  {onDesktopStop && (
+                    <button
+                      type="button"
+                      className="icon-button row-more-button"
+                      aria-label={tr("{0} 的操作", page.title)}
+                      title={tr("{0} 的操作", page.title)}
+                      aria-haspopup="menu"
+                      aria-expanded={rowMenu?.key === page.key}
+                      aria-controls={rowMenu?.key === page.key ? "plugin-desktop-row-action-menu" : undefined}
+                      disabled={disabled}
+                      onClick={(event) => openRowMenu(page.key, event.currentTarget)}
+                    >
+                      <MoreHorizontal size={15} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        }
+        return (
+          <button key={page.key} className={`sidebar-link ${isSelected ? "selected" : ""}`}
+            aria-current={isSelected ? "page" : undefined}
+            aria-pressed={page.floating ? isFloatingOpen : undefined}
+            onClick={() => onOpen(page)} aria-label={tr("打开 {0}", (page.title))} title={page.title}>
+            <PluginPageIcon key={page.icon} src={page.icon} />
+            <span className="sidebar-link-label">{page.title}</span>
+            {isFloatingOpen && <span className="plugin-floating-dot" aria-hidden="true" />}
+          </button>
+        );
+      })}
+      {activeMenuPage && onDesktopStop && (
+        <RowActionMenu
+          menu={rowMenu}
+          menuId="plugin-desktop-row-action-menu"
+          label={tr("{0} 的操作", activeMenuPage.title)}
+          items={[
+            {
+              id: "stop",
+              label: tr("关闭应用"),
+              icon: Power,
+              disabled,
+              onSelect: (anchor) => onDesktopStop(activeMenuPage, anchor),
+            },
+          ]}
+          onClose={() => setRowMenu(null)}
+        />
+      )}
+    </>
+  );
 }
 
 export function HostPluginsNav({ open, onOpen }) {

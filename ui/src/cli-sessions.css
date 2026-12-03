@@ -1,6 +1,6 @@
 .sidebar-tab > .sidebar-session {
-  display: flex; align-items: center; justify-content: flex-start; flex: 1; min-width: 0; gap: 7px;
-  padding: 8px; border: 0; background: transparent; color: inherit;
+  display: flex; align-items: center; justify-content: flex-start; flex: 1; min-width: 0; gap: 9px;
+  padding: 5px 4px 5px 8px; border: 0; background: transparent; color: inherit;
   text-align: left; font-size: .9286rem;
 }
 .sidebar-session > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

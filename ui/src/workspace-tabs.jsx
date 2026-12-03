@@ -6,6 +6,7 @@ import {
   Archive,
   LoaderCircle,
   Monitor,
+  MoreHorizontal,
   ChevronDown,
   Globe2,
   Settings,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { dropAfter, tabName } from "./workspace-state.mjs";
 import { AgentIcon } from "./agent-icon";
+import { RowActionMenu } from "./row-action-menu";
 import { useTranslation } from "./interface-language.mjs";
 
 export function TabIcon({ kind, favicon, agent, accountNumber, size = 16 }) {
@@ -31,14 +33,6 @@ export function TabIcon({ kind, favicon, agent, accountNumber, size = 16 }) {
     return <img src={favicon} className="tab-favicon" alt="" width={size} height={size}
       draggable={false} onError={() => setFailed(favicon)} />;
   return <Globe2 size={size} />;
-}
-
-function TerminalAction({ label, icon: Icon, disabled, onClick }) {
-  return (
-    <button className="icon-button" aria-label={label} disabled={disabled} onClick={onClick}>
-      <Icon size={14} />
-    </button>
-  );
 }
 
 // Active content carries the strongest emphasis; titles and actions use the
@@ -65,6 +59,7 @@ export function WorkspaceTabs({
 }) {
   const tr = useTranslation();
   const [menu, setMenu] = useState(null);
+  const [rowMenu, setRowMenu] = useState(null);
   const [drag, setDrag] = useState(null);
   const [allOpen, setAllOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -147,7 +142,7 @@ export function WorkspaceTabs({
   const startDrag = (event, tab) => {
     suppressClick.current = false;
     if (busy || (!ready && tab.kind !== "terminal") || event.button !== 0 ||
-        !event.isPrimary || event.target.closest(".tab-close, .terminal-row-actions, .session-owner")) return;
+        !event.isPrimary || event.target.closest(".tab-close, .terminal-row-actions, .row-action-slot, .row-more-button, .session-owner")) return;
     const items = [...list.current.querySelectorAll(":scope > [data-tab-id]")].map((node) => ({
       id: node.dataset.tabId,
       left: node.offsetLeft,
@@ -212,11 +207,19 @@ export function WorkspaceTabs({
       ),
     });
   };
+  const openRowMenu = (tab, anchor, point = null) => {
+    setRowMenu((current) => !point && current?.id === tab.id ? null : { id: tab.id, anchor, point });
+  };
+  useEffect(() => {
+    if (rowMenu && !tabs.some((tab) => tab.id === rowMenu.id)) setRowMenu(null);
+  }, [rowMenu, tabs]);
   const showMenu = (tab, event) => {
     event.preventDefault();
     if (!horizontal && !vertical) {
-      event.currentTarget.focus();
-      event.currentTarget.parentElement.querySelector(".terminal-row-actions button:not(:disabled)")?.focus();
+      if (busy) return;
+      const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
+      const point = event.type === "contextmenu" ? { x: event.clientX, y: event.clientY } : null;
+      openRowMenu(tab, more, point);
       return;
     }
     trigger.current = event.currentTarget;
@@ -381,7 +384,7 @@ export function WorkspaceTabs({
                     }
                     return;
                   }
-                  if (event.key === "F10" && event.shiftKey) {
+                  if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
                     showMenu(tab, event);
                     return;
                   }
@@ -429,15 +432,19 @@ export function WorkspaceTabs({
                   <X size={14} />
                 </button>
               ) : (
-                <div className="terminal-row-actions" role="group" aria-label={tr("{0} 的操作", (title))}>
-                  {tab.historySession && !runningElsewhere && onSessionAccount && tab.historySession.account_id && (
-                    <TerminalAction label={tr("用其他账号继续")} icon={UsersRound} disabled={busy || opening} onClick={() => onSessionAccount(tab.historySession)} />
-                  )}
-                  <TerminalAction label={saved[tab.id]?.pinned ? tr("取消置顶") : tr("置顶")}
-                    icon={saved[tab.id]?.pinned ? PinOff : Pin} disabled={busy} onClick={() => onPin(tab.id)} />
-                  <TerminalAction label={tr("重命名")} icon={Pencil} disabled={busy} onClick={() => onRename(tab)} />
-                  <TerminalAction label={tab.cli_session_id && !tab.closed ? tr("归档") : tr("关闭终端")} icon={tab.cli_session_id && !tab.closed ? Archive : X} disabled={busy} onClick={event => onClose(tab, event.currentTarget)} />
-                </div>
+                <button
+                  type="button"
+                  className="icon-button row-more-button"
+                  aria-label={tr("{0} 的操作", (title))}
+                  title={tr("{0} 的操作", (title))}
+                  aria-haspopup="menu"
+                  aria-expanded={rowMenu?.id === tab.id}
+                  aria-controls={rowMenu?.id === tab.id ? "session-row-action-menu" : undefined}
+                  disabled={busy}
+                  onClick={(event) => openRowMenu(tab, event.currentTarget)}
+                >
+                  <MoreHorizontal size={15} />
+                </button>
               )}
             </div>
             {openError && <p id={errorID} className="sidebar-session-open-error" role="alert">{openError}</p>}
@@ -511,6 +518,54 @@ export function WorkspaceTabs({
           </>,
           document.body,
         )}
+      {!horizontal && !vertical && rowMenu && (() => {
+        const target = tabs.find((tab) => tab.id === rowMenu.id);
+        if (!target) return null;
+        const targetTitle = tabName(target, saved, undefined, tr);
+        const targetOpening = Boolean(openingSession) && openingSession === target.cli_session_id;
+        const isArchive = Boolean(target.cli_session_id && !target.closed);
+        const rowItems = [
+          target.historySession && !target.sessionRunningElsewhere && onSessionAccount && target.historySession.account_id && {
+            id: "account",
+            label: tr("用其他账号继续"),
+            icon: UsersRound,
+            disabled: busy || targetOpening,
+            onSelect: () => onSessionAccount(target.historySession),
+          },
+          {
+            id: "pin",
+            label: saved[target.id]?.pinned ? tr("取消置顶") : tr("置顶"),
+            icon: saved[target.id]?.pinned ? PinOff : Pin,
+            disabled: busy,
+            onSelect: () => onPin(target.id),
+          },
+          {
+            id: "rename",
+            label: tr("重命名"),
+            icon: Pencil,
+            disabled: busy,
+            onSelect: () => onRename(target),
+          },
+          {
+            id: "close",
+            label: isArchive ? tr("归档") : tr("关闭终端"),
+            icon: isArchive ? Archive : X,
+            danger: !isArchive,
+            separatorBefore: true,
+            disabled: busy,
+            onSelect: (anchor) => onClose(target, anchor),
+          },
+        ].filter(Boolean);
+        return (
+          <RowActionMenu
+            menu={rowMenu}
+            menuId="session-row-action-menu"
+            label={tr("{0} 的操作", targetTitle)}
+            items={rowItems}
+            onClose={() => setRowMenu(null)}
+          />
+        );
+      })()}
     </>
   );
 }

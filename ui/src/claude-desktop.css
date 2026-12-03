@@ -107,22 +107,17 @@
 .account-desktop-nav {min-width:0;}
 .account-desktop-list {padding-inline-start:14px;}
 .account-desktop-row,.account-desktop-panes,.account-desktop-pane header {display:flex;}
-.account-desktop-row {position:relative;align-items:center;border-radius:8px;margin-bottom:2px;min-height:38px;transition:background-color var(--duration-fast) var(--ease-out);}
+.account-desktop-row {position:relative;align-items:center;padding-inline-end:4px;border-radius:8px;margin-bottom:2px;min-height:38px;transition:background-color var(--duration-fast) var(--ease-out);}
 .account-desktop-nav > .account-desktop-row {margin-bottom:0;min-height:36px;}
 .account-desktop-row:hover {background:var(--hover);}
 .account-desktop-row.active {background:var(--selected, var(--hover));color:var(--strong);font-weight:550;}
 .account-desktop-row.active:hover {background:var(--selected, var(--hover));}
 .account-desktop-row.active > .sidebar-link > svg {color:var(--strong);}
 .account-desktop-row.active::before {content:"";position:absolute;inset-inline-start:2px;top:8px;bottom:8px;width:3px;border-radius:999px;background:var(--accent);}
-.account-desktop-row > .sidebar-link {flex:1;min-width:0;min-height:38px;background:transparent;}
+.account-desktop-row > .sidebar-link {flex:1;min-width:0;min-height:38px;padding-inline-end:4px;background:transparent;}
 .account-desktop-nav > .account-desktop-row > .sidebar-link {min-height:36px;}
 .account-desktop-row > .sidebar-link:hover {background:transparent;}
-.account-desktop-row.active .terminal-row-actions {background:linear-gradient(90deg, transparent, var(--selected, var(--hover)) 16px);}
-:dir(rtl) .account-desktop-row.active .terminal-row-actions {background:linear-gradient(270deg, transparent, var(--selected, var(--hover)) 16px);}
-.account-desktop-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .terminal-row-actions {visibility:visible;pointer-events:auto;opacity:1;transform:translateY(-50%);}
-.account-desktop-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .account-desktop-status {opacity:0;pointer-events:none;}
-.account-desktop-row .terminal-row-actions > button.desktop-delete-action:is(:hover, :focus-visible) {color:var(--danger);}
-.account-desktop-status {margin-inline-start:auto;flex:none;color:var(--muted);font-size:.7rem;}
+.account-desktop-status {margin-inline-start:auto;flex:none;color:var(--muted);font-size:.625rem;line-height:1;}
 .account-desktop-nav .sidebar-link > svg,.account-desktop-title > svg,.account-desktop-pane header > button {flex:none;}
 .account-desktop-label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .account-desktop-panes {position:relative;height:100%;min-width:0;}
