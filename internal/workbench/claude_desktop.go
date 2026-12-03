@@ -81,6 +81,9 @@ func (s *Server) claudeDesktopAction(w http.ResponseWriter, r *http.Request) {
 	s.launchRequest(w, r, "claude-desktop-"+action, func() error {
 		s.desktopStatus.invalidate()
 		defer s.desktopStatus.invalidate()
+		if action == "install" || action == "update" {
+			defer s.invalidateUpdateCenter()
+		}
 		switch action {
 		case "install", "update":
 			s.mu.Lock()

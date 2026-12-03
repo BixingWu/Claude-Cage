@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Lee-xeo/Claude-Cage/internal/appupdate"
 	"github.com/Lee-xeo/Claude-Cage/internal/cage"
 	"github.com/Lee-xeo/Claude-Cage/internal/containerenv"
 	"github.com/Lee-xeo/Claude-Cage/internal/diagnostics"
@@ -59,6 +60,12 @@ type Server struct {
 	mobileDesktopGuestFiles                          func(context.Context, string, string, io.Reader, string) (map[string]any, error)
 	browserViews                                     displayViewDemand
 	desktopStatus                                    desktopStatusCache
+	updateCenterMu                                   sync.Mutex
+	updateCenterCache                                *updateCenterSnapshot
+	updateCenterCheckedAt                            time.Time
+	updateCenterGuestChecked                         bool
+	updateCenterAppCheck                             func(context.Context) (appupdate.State, error)
+	updateCenterGuestCheck                           func(context.Context) (guestUpdateProbeResult, error)
 	agentNativeQueue                                 agentNativeQueue
 	clipboardSelections                              clipboardSelections
 	clipboardCancel                                  context.CancelFunc
@@ -515,6 +522,8 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("POST /api/environment/resources", s.applyResources)
 	mux.HandleFunc("POST /api/environment/update", s.updateEnvironment)
 	mux.HandleFunc("POST /api/environment/tools", s.updateEnvironmentTools)
+	mux.HandleFunc("POST /api/environment/claude-code/update", s.updateClaudeCode)
+	mux.HandleFunc("GET /api/updates/available", s.updatesAvailable)
 	mux.HandleFunc("GET /api/host/debian-mirrors", s.hostDebianMirrors)
 	mux.HandleFunc("POST /api/host/debian-mirrors", s.chooseDebianMirror)
 	mux.HandleFunc("GET /api/appearance", s.getAppearance)

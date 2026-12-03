@@ -153,7 +153,7 @@ func desktopAppSessionAllowedDuringJob(job Job, targetKey string) bool {
 		return job.Target != "" && job.Target != targetKey
 	case "claude-desktop-install", "claude-desktop-update", "claude-desktop-start", "claude-desktop-stop",
 		"desktop-instance-start", "desktop-instance-stop",
-		"environment-tools", "tailscale-install",
+		"environment-tools", "claude-code-update", "tailscale-install",
 		"safety", "network-recovery", "proxy", "proxy-update", "proxy-network", "project":
 		return true
 	default:

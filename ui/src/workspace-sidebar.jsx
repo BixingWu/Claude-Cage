@@ -8,10 +8,8 @@ import {
   FileCode2,
   Folder,
   FolderOpen,
-  Globe2,
   Monitor,
   MoreHorizontal,
-  Network,
   PanelLeftClose,
   Pencil,
   PencilLine,
@@ -24,8 +22,8 @@ import {
   Server,
   SquareTerminal,
   Trash2,
-  UsersRound,
 } from "lucide-react";
+import { ChromeNavIcon, ClawdNavIcon, TailscaleNavIcon } from "./sidebar-icons";
 import logo from "./logo.png";
 import claudeLogo from "./claude-logo.svg";
 import { dropAfter, isClientProjectPath, moveItem, orderedProjects as sortProjects, projectName } from "./workspace-state.mjs";
@@ -266,6 +264,7 @@ export function WorkspaceSidebar({
   onSafety,
   onCollapse,
   updateAction,
+  updateNotice,
 }) {
   const tr = useTranslation();
   const ssh = useSSHNavigation();
@@ -360,7 +359,7 @@ export function WorkspaceSidebar({
             aria-label={tr("打开浏览器")}
             title={tr("打开浏览器")}
           >
-            <Globe2 size={17} />
+            <ChromeNavIcon size={17} />
             <span className="sidebar-link-label">{tr("浏览器")}</span>
           </button>
           <button
@@ -412,13 +411,13 @@ export function WorkspaceSidebar({
         )}
         <button className={`sidebar-link ${claudeAccountsOpen ? "selected" : ""}`} onClick={onClaudeAccounts}
           aria-current={claudeAccountsOpen ? "page" : undefined} title={tr("Claude 账号管理")}>
-          <UsersRound size={17} /><span className="sidebar-link-label">{tr("Claude 账号管理")}</span>
+          <ClawdNavIcon size={17} /><span className="sidebar-link-label">{tr("Claude 账号管理")}</span>
         </button>
         {(plugins || onTailscale) && (
           <>
             <div className="sidebar-nav-divider" aria-hidden="true" />
             {plugins && <HostPluginsNav open={plugins.open} onOpen={plugins.onOpen} />}
-            {onTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><Network size={17} /><span className="sidebar-link-label">Tailscale</span></button>}
+            {onTailscale && <button className={`sidebar-link ${tailscaleOpen ? "selected" : ""}`} aria-current={tailscaleOpen ? "page" : undefined} onClick={onTailscale} aria-label={tr("打开 Tailscale")}><TailscaleNavIcon size={17} /><span className="sidebar-link-label">Tailscale</span></button>}
             {plugins?.pages?.length > 0 && (
               <PluginPagesNav
                 pages={plugins.pages}
@@ -686,6 +685,7 @@ export function WorkspaceSidebar({
         )}
       </div>
       <div className="sidebar-bottom">
+        {updateNotice}
         <button className="sidebar-status" onClick={onSafety}>
           <i className={`status-dot ${network.mode}`} />
           <span>{healthy ? tr("环境运行正常") : runtimeLabel}</span>

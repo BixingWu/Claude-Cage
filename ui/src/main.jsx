@@ -88,6 +88,7 @@ import {
   normalizeNotificationPreferences,
 } from "./notifications.mjs";
 import { AppUpdateButton, AppUpdateDialog, useAppUpdates } from "./app-updates";
+import { UpdateCenterNotice, useUpdateCenter } from "./update-center";
 import "./appearance.css";
 import { stopAndExit } from "./quit";
 import { useTranslation } from "./interface-language.mjs";
@@ -594,6 +595,14 @@ function App() {
   };
   const confirm = (options) =>
     new Promise((resolve) => setDialog({ ...options, resolve }));
+  const updateCenter = useUpdateCenter({
+    authenticated: Boolean(serverStatus),
+    vmRunning: running,
+    ready: Boolean(status?.ready),
+    networkPaused: Boolean(status?.network_paused),
+    job: status?.job,
+    onConfirm: confirm,
+  });
   const openSettings = (section = "keyboard") => {
     setSafetyOpen(false);
     setSettingsSection(section);
@@ -2013,6 +2022,7 @@ function App() {
               floatingOpen: floatingPages.map(page => page.key), onView: openPluginView,
               desktopRunning: pluginDesktopRunning, onDesktopStop: stopPluginDesktopApp } : null}
             updateAction={<AppUpdateButton updates={appUpdates} />}
+            updateNotice={<UpdateCenterNotice model={updateCenter} />}
             workspace={selectedProject || status.workspace}
             projects={projects}
             projectGroups={groups}
@@ -2504,6 +2514,7 @@ function App() {
               <span className="desktop-sidebar-reveal" title={tr("展开侧栏")}>{sidebarButton()}</span>
             )}
             {sidebarCollapsed && <AppUpdateButton updates={appUpdates} />}
+            {sidebarCollapsed && <UpdateCenterNotice model={updateCenter} collapsed />}
             <button onClick={() => setSafetyOpen(true)} title={tr("网络与隔离检查")}>
               <EnvironmentShield
                 size={14}

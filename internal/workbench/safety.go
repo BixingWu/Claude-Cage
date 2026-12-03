@@ -1202,7 +1202,7 @@ func (s *Server) runSafetyCheck() (returned error) {
 // existing guest applications keep running and need the egress lease renewed.
 func isMaintenanceInstallJob(kind string) bool {
 	switch kind {
-	case "environment-tools", "claude-desktop-install", "claude-desktop-update", "desktop-app-install", "desktop-app-update":
+	case "environment-tools", "claude-code-update", "claude-desktop-install", "claude-desktop-update", "desktop-app-install", "desktop-app-update":
 		return true
 	default:
 		return false

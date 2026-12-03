@@ -176,10 +176,16 @@ func (s *Server) noteGuestUpdateRequired(generation uint64) {
 }
 
 func (s *Server) updateEnvironment(w http.ResponseWriter, r *http.Request) {
-	s.launchRequest(w, r, "environment-update", s.synchronizeEnvironment)
+	s.launchRequest(w, r, "environment-update", func() error {
+		defer s.invalidateUpdateCenter()
+		return s.synchronizeEnvironment()
+	})
 }
 func (s *Server) updateEnvironmentTools(w http.ResponseWriter, r *http.Request) {
-	s.launchRequest(w, r, "environment-tools", s.upgradeEnvironmentTools)
+	s.launchRequest(w, r, "environment-tools", func() error {
+		defer s.invalidateUpdateCenter()
+		return s.upgradeEnvironmentTools()
+	})
 }
 
 func (s *Server) synchronizeEnvironment() error {
