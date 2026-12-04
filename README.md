@@ -20,7 +20,7 @@
 
 ## ClaudeCage 定制版下载（Personal Fork）
 
-> 本分支（`claude-cage-custom`）基于上游 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) `v0.2.4` 深度定制，通过 GitHub Actions 自动构建并发布跨平台安装包，供需要的朋友直接下载使用。
+> 本分支（`claude-cage-custom`）基于上游 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) `v0.2.5`（含官方启动修复与三平台增强）深度定制，通过 GitHub Actions 自动构建并发布跨平台安装包，供需要的朋友直接下载使用。
 
 **直接下载最新版本**：[![Fork Release](https://img.shields.io/github/v/release/BixingWu/Claude-Cage?include_prereleases&label=ClaudeCage%20Fork&color=d97757)](https://github.com/BixingWu/Claude-Cage/releases) 👉 **[前往 Releases 下载安装包](https://github.com/BixingWu/Claude-Cage/releases/latest)**
 

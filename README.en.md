@@ -18,7 +18,7 @@
 
 ## Download This Custom Fork (ClaudeCage)
 
-> The `claude-cage-custom` branch is a customized build based on upstream [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) `v0.2.4`, automatically built and published across macOS, Windows, and Linux via GitHub Actions.
+> The `claude-cage-custom` branch is a customized build based on upstream [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) `v0.2.5` (including startup fixes and cross-platform improvements), automatically built and published across macOS, Windows, and Linux via GitHub Actions.
 
 **Latest Downloads**: [![Fork Release](https://img.shields.io/github/v/release/BixingWu/Claude-Cage?include_prereleases&label=ClaudeCage%20Fork&color=d97757)](https://github.com/BixingWu/Claude-Cage/releases) 👉 **[Download from GitHub Releases](https://github.com/BixingWu/Claude-Cage/releases/latest)**
 

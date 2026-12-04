@@ -12,7 +12,10 @@ import (
 	"github.com/Lee-xeo/Claude-Cage/internal/cage"
 )
 
-const updateCenterCacheTTL = 30 * time.Minute
+const (
+	updateCenterCacheTTL = 30 * time.Minute
+	updateCenterRetryTTL = 60 * time.Second
+)
 
 type updateCenterItem struct {
 	ID      string `json:"id"`
@@ -43,7 +46,11 @@ type guestUpdateProbeResult struct {
 
 const guestUpdateProbeScript = `bash -lc '
 set -a
-[ -f /etc/claude-cage/environment ] && source /etc/claude-cage/environment
+if [ -f /etc/workbench/environment ]; then
+  source /etc/workbench/environment
+elif [ -f /etc/claude-cage/environment ]; then
+  source /etc/claude-cage/environment
+fi
 set +a
 python3 - <<"CAGE_UPDATE_PROBE"
 import concurrent.futures, gzip, json, os, re, shutil, subprocess
@@ -150,6 +157,7 @@ func (s *Server) invalidateUpdateCenter() {
 	s.updateCenterCache = nil
 	s.updateCenterCheckedAt = time.Time{}
 	s.updateCenterGuestChecked = false
+	s.updateCenterUpstreamChecked = false
 	s.updateCenterMu.Unlock()
 }
 
@@ -190,15 +198,21 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 	vmOpen := !s.clientOnly && s.vmRunning() && !networkPaused && !closing
 
 	s.updateCenterMu.Lock()
-	if !force && s.updateCenterCache != nil && time.Since(s.updateCenterCheckedAt) < updateCenterCacheTTL && (!vmOpen || s.updateCenterGuestChecked) {
-		cached := s.snapshotWithComponentState(*s.updateCenterCache, guestUpdateRequired)
-		s.updateCenterMu.Unlock()
-		jsonReply(w, cached)
-		return
+	if !force && s.updateCenterCache != nil {
+		ttl := updateCenterCacheTTL
+		if !s.updateCenterUpstreamChecked || (vmOpen && !s.updateCenterGuestChecked) {
+			ttl = updateCenterRetryTTL
+		}
+		if time.Since(s.updateCenterCheckedAt) < ttl {
+			cached := s.snapshotWithComponentState(*s.updateCenterCache, guestUpdateRequired)
+			s.updateCenterMu.Unlock()
+			jsonReply(w, cached)
+			return
+		}
 	}
 	s.updateCenterMu.Unlock()
 
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 28*time.Second)
 	defer cancel()
 
 	var (
@@ -213,7 +227,9 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		uCtx, uCancel := context.WithTimeout(ctx, 10*time.Second)
+		// Allow enough room for appupdate's 12s host-direct timeout plus
+		// fallback through Cage's managed proxy when direct GitHub access hangs.
+		uCtx, uCancel := context.WithTimeout(ctx, 24*time.Second)
 		defer uCancel()
 		upstreamState, upstreamErr = s.probeUpstreamCage(uCtx)
 	}()
@@ -223,7 +239,7 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			gCtx, gCancel := context.WithTimeout(ctx, 14*time.Second)
+			gCtx, gCancel := context.WithTimeout(ctx, 16*time.Second)
 			defer gCancel()
 			guestRes, guestErr = s.probeGuestUpdates(gCtx)
 		}()
@@ -275,6 +291,7 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 	s.updateCenterCache = &base
 	s.updateCenterCheckedAt = time.Now()
 	s.updateCenterGuestChecked = guestChecked && guestErr == nil
+	s.updateCenterUpstreamChecked = upstreamErr == nil
 	s.updateCenterMu.Unlock()
 
 	jsonReply(w, s.snapshotWithComponentState(base, guestUpdateRequired))

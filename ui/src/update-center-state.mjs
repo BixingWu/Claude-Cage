@@ -42,3 +42,9 @@ export function formatVersionSpan(current, latest) {
   if (latest) return fmt(latest);
   return "";
 }
+
+export function shouldRefreshOnWake(lastCheckedMs, nowMs, minIntervalMs = 2 * 60 * 1000) {
+  if (!Number.isFinite(nowMs) || nowMs <= 0) return false;
+  if (!Number.isFinite(lastCheckedMs) || lastCheckedMs <= 0) return true;
+  return nowMs - lastCheckedMs >= minIntervalMs;
+}

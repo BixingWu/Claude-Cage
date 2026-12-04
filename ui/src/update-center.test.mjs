@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterVisibleUpdateItems, formatVersionSpan } from "./update-center-state.mjs";
+import { filterVisibleUpdateItems, formatVersionSpan, shouldRefreshOnWake } from "./update-center-state.mjs";
 
 test("filterVisibleUpdateItems hides dismissed upstream version while preserving newer ones and Claude updates", () => {
   const items = [
@@ -21,4 +21,12 @@ test("filterVisibleUpdateItems hides dismissed upstream version while preserving
   assert.deepEqual(filterVisibleUpdateItems(onlyUpstream, "0.2.5"), []);
   assert.equal(formatVersionSpan("1.20186.1", "1.20186.7"), "v1.20186.1 → v1.20186.7");
   assert.equal(formatVersionSpan("", "0.2.5"), "v0.2.5");
+});
+
+test("shouldRefreshOnWake throttles rapid refocuses and refreshes after sleep or backgrounding", () => {
+  const now = 1_700_000_000_000;
+  assert.equal(shouldRefreshOnWake(0, now), true);
+  assert.equal(shouldRefreshOnWake(now - 30_000, now), false);
+  assert.equal(shouldRefreshOnWake(now - 120_000, now), true);
+  assert.equal(shouldRefreshOnWake(now - 35 * 60 * 1000, now), true);
 });

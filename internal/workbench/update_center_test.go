@@ -3,9 +3,11 @@ package workbench
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/Lee-xeo/Claude-Cage/internal/appupdate"
 )
@@ -84,5 +86,46 @@ func TestUpdatesAvailableAggregatesAndCaches(t *testing.T) {
 	}
 	if len(snap4.Items) != 1 || snap4.Items[0].ID != "upstream-cage" {
 		t.Fatalf("expected only upstream-cage after components synced, got %+v", snap4.Items)
+	}
+}
+
+func TestUpdatesAvailableRetriesSoonAfterUpstreamFailure(t *testing.T) {
+	calls := 0
+	s := &Server{
+		updateCenterAppCheck: func(ctx context.Context) (appupdate.State, error) {
+			calls++
+			if calls == 1 {
+				return appupdate.State{}, errors.New("temporary timeout")
+			}
+			return appupdate.State{
+				Phase:          "available",
+				CurrentVersion: "0.2.5",
+				LatestVersion:  "0.2.6",
+			}, nil
+		},
+	}
+
+	rec1 := httptest.NewRecorder()
+	s.updatesAvailable(rec1, httptest.NewRequest(http.MethodGet, "/api/updates/available", nil))
+	if rec1.Code != http.StatusOK || calls != 1 {
+		t.Fatalf("first call: code=%d calls=%d", rec1.Code, calls)
+	}
+
+	// Simulate 2 minutes passing (well under 30m cache TTL, past 60s retry TTL).
+	s.updateCenterMu.Lock()
+	s.updateCenterCheckedAt = time.Now().Add(-2 * time.Minute)
+	s.updateCenterMu.Unlock()
+
+	rec2 := httptest.NewRecorder()
+	s.updatesAvailable(rec2, httptest.NewRequest(http.MethodGet, "/api/updates/available", nil))
+	if calls != 2 {
+		t.Fatalf("expected retry after failed upstream check, got calls=%d", calls)
+	}
+	var snap updateCenterSnapshot
+	if err := json.Unmarshal(rec2.Body.Bytes(), &snap); err != nil {
+		t.Fatalf("decode snap: %v", err)
+	}
+	if len(snap.Items) != 1 || snap.Items[0].Latest != "0.2.6" {
+		t.Fatalf("expected upstream 0.2.6 after recovery, got %+v", snap.Items)
 	}
 }

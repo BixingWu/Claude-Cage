@@ -9,10 +9,12 @@ import {
   filterVisibleUpdateItems,
   formatVersionSpan,
   readDismissedUpstreamVersion,
+  shouldRefreshOnWake,
   writeDismissedUpstreamVersion,
 } from "./update-center-state.mjs";
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const WAKE_RECHECK_MIN_MS = 2 * 60 * 1000;
 
 function isChineseLocale() {
   const lang = activeInterfaceLanguage();
@@ -34,6 +36,7 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
   const [dismissedUpstream, setDismissedUpstream] = useState(readDismissedUpstreamVersion);
   const lastVmOpenRef = useRef(false);
   const lastUpdateJobRunningRef = useRef(false);
+  const lastCheckAtRef = useRef(0);
   const mountedRef = useRef(true);
   const onConfirmRef = useRef(onConfirm);
   onConfirmRef.current = onConfirm;
@@ -50,6 +53,7 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
   const refresh = useCallback(
     async (force = false) => {
       if (!authenticated) return;
+      lastCheckAtRef.current = Date.now();
       setChecking(true);
       try {
         const res = await api(force ? "/updates/available?force=1" : "/updates/available");
@@ -75,15 +79,34 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
     }
   }, [authenticated, vmOpen]);
 
-  // Periodic background refresh while window is visible.
+  // Periodic background refresh while window is visible, plus immediate stale-check
+  // when returning from sleep, switching back to the window, or regaining network.
   useEffect(() => {
     if (!authenticated) return;
+    const isWindowVisible = () =>
+      document.visibilityState !== "hidden" && window.cageWindowVisible !== false;
+    const maybeWakeRefresh = () => {
+      if (!isWindowVisible()) return;
+      if (shouldRefreshOnWake(lastCheckAtRef.current, Date.now(), WAKE_RECHECK_MIN_MS)) {
+        void refresh(false);
+      }
+    };
     const timer = setInterval(() => {
-      if (document.visibilityState !== "hidden" && window.cageWindowVisible !== false) {
+      if (isWindowVisible()) {
         void refresh(false);
       }
     }, CHECK_INTERVAL_MS);
-    return () => clearInterval(timer);
+    document.addEventListener("visibilitychange", maybeWakeRefresh);
+    window.addEventListener("cage-window-visibility", maybeWakeRefresh);
+    window.addEventListener("cage-window-focus", maybeWakeRefresh);
+    window.addEventListener("online", maybeWakeRefresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", maybeWakeRefresh);
+      window.removeEventListener("cage-window-visibility", maybeWakeRefresh);
+      window.removeEventListener("cage-window-focus", maybeWakeRefresh);
+      window.removeEventListener("online", maybeWakeRefresh);
+    };
   }, [authenticated, refresh]);
 
   // Re-check automatically when an update job completes.
@@ -135,19 +158,12 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
       if (activeKind || job?.running) return;
 
       if (item.kind === "claude-desktop") {
-        let wasRunning = false;
-        try {
-          const st = await api("/claude-desktop");
-          wasRunning = Boolean(st?.running);
-        } catch {
-          wasRunning = false;
-        }
         const ok = await onConfirmRef.current({
           title: copy("更新 Claude Desktop？", "Update Claude Desktop?", "更新 Claude Desktop？"),
           body: copy(
-            "将通过已配置代理从官方软件源安装新版 Claude Desktop，账号和对话记录完整保留。已打开的桌面窗口需重启后生效。",
-            "Install the latest Claude Desktop from the official repository via your proxy. Accounts and chats are preserved; open desktop windows will need a quick restart.",
-            "將透過已設定代理從官方軟體來源安裝新版 Claude Desktop，帳號與對話紀錄完整保留。已開啟的桌面視窗需重啟後生效。",
+            "将通过已配置代理原地更新 Claude Desktop，账号与对话记录完整保留，运行中的实例会自动恢复。",
+            "Update Claude Desktop in place via your proxy. Accounts and chats are preserved, and running instances restart automatically.",
+            "將透過已設定代理原地更新 Claude Desktop，帳號與對話紀錄完整保留，執行中的實例會自動恢復。",
           ),
           confirm: copy("立即更新", "Update now", "立即更新"),
         });
@@ -155,9 +171,6 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
         setActiveKind("claude-desktop");
         try {
           await waitJob(await api("/claude-desktop/update", {}));
-          if (wasRunning) {
-            await waitJob(await api("/claude-desktop/start", {}));
-          }
           await refresh(true);
         } catch (err) {
           if (mountedRef.current) setError(err.message);
