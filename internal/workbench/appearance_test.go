@@ -220,3 +220,20 @@ func TestAppearanceBlurStatusNetworkPersistsAndDefaultsOff(t *testing.T) {
 		t.Fatalf("blurStatusNetwork did not persist: %s", w.Body.String())
 	}
 }
+
+func TestReadCodexAppearanceKeepsCleanCodexDefaults(t *testing.T) {
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(cfg, []byte("[desktop]\nappearanceTheme = \"dark\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readCodexAppearance(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Mode != "dark" || got.Light.Preset != "codex" || got.Dark.Preset != "codex" {
+		t.Fatalf("unexpected codex preset/mode: %+v", got)
+	}
+	if got.Light.Accent != "#339cff" || got.Dark.Accent != "#339cff" || len(got.Light.Colors) != 0 || len(got.Dark.Colors) != 0 {
+		t.Fatalf("codex import inherited non-codex tokens: light=%+v dark=%+v", got.Light, got.Dark)
+	}
+}

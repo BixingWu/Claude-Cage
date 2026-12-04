@@ -40,7 +40,7 @@ FONTCONFIG
 # Remote VNC displays render to arbitrary host subpixel layouts and HiDPI
 # ratios, so disable RGB subpixel fringing and use grayscale antialiasing with
 # slight hinting. Prefer modern HiDPI-tuned UI and code faces when installed.
-sudo tee /etc/fonts/conf.d/72-cage-hidpi-fonts.conf >/dev/null <<'FONTCONFIG_HIDPI'
+sudo tee /etc/fonts/conf.d/72-hidpi-fonts.conf >/dev/null <<'FONTCONFIG_HIDPI'
 <?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>

@@ -304,7 +304,13 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
     const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
     openRowMenu(id, more, { x: event.clientX, y: event.clientY });
   };
-  const onRowKeyDown = (id, event) => {
+  const onRowKeyDown = (id, event, renameTarget = null) => {
+    if (event.key === "F2" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat) {
+      if (rowDisabled || !renameTarget || !onRename) return;
+      event.preventDefault();
+      onRename(renameTarget);
+      return;
+    }
     if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
       if (rowDisabled) return;
       event.preventDefault();
@@ -355,6 +361,10 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
       if (isDefaultSole) onDefaultStop(hasCustomDefault ? sole : null, anchor);
       else void model.act(sole, "stop", false, false, anchor);
     };
+    const soleRenameTarget =
+      sole && onRename && (isDefaultSole ? Boolean(catalog?.supported) : true)
+        ? sole
+        : null;
     const flatItems = [
       canCreate && {
         id: "create",
@@ -363,12 +373,26 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
         disabled: rowDisabled,
         onSelect: toggleCreate,
       },
+      soleRenameTarget && hasCustomDefault && {
+        id: "rename",
+        label: tr("重命名"),
+        icon: Pencil,
+        disabled: rowDisabled,
+        onSelect: () => onRename(soleRenameTarget),
+      },
+      !isDefaultSole && soleRenameTarget && {
+        id: "rename",
+        label: tr("重命名"),
+        icon: Pencil,
+        disabled: rowDisabled,
+        onSelect: () => onRename(soleRenameTarget),
+      },
       showStop && {
         id: "stop",
         label: tr("关闭应用"),
         icon: Power,
         disabled: rowDisabled,
-        separatorBefore: canCreate,
+        separatorBefore: Boolean(canCreate || (!isDefaultSole && soleRenameTarget) || (soleRenameTarget && hasCustomDefault)),
         onSelect: (anchor) => stopSole(anchor),
       },
     ].filter(Boolean);
@@ -380,10 +404,11 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
             className="sidebar-link"
             title={flatDesktopTooltip(sole, tr("默认 Desktop"))}
             aria-current={flatSelected ? "page" : undefined}
+            aria-keyshortcuts={!rowDisabled && soleRenameTarget ? "F2" : undefined}
             disabled={rowDisabled}
             onClick={openSole}
             onContextMenu={(event) => flatItems.length && openRowContextMenu("flat", event)}
-            onKeyDown={(event) => flatItems.length && onRowKeyDown("flat", event)}
+            onKeyDown={(event) => (flatItems.length || soleRenameTarget) && onRowKeyDown("flat", event, soleRenameTarget)}
           >
             <Monitor size={16} strokeWidth={1.7} />
             <span className="sidebar-link-label">Claude Desktop</span>
@@ -415,6 +440,7 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
         </div>
         {rowMenu?.id === "flat" && flatItems.length > 0 && (
           <RowActionMenu
+            key={rowMenu.id}
             menu={rowMenu}
             menuId="desktop-row-action-menu"
             label={tr("{0} 的操作", "Claude Desktop")}
@@ -511,10 +537,11 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
                 className="sidebar-link"
                 title={title(defaultEntry)}
                 aria-pressed={defaultSelected}
+                aria-keyshortcuts={!rowDisabled && catalog?.supported && onRename ? "F2" : undefined}
                 disabled={rowDisabled}
                 onClick={onDefault}
                 onContextMenu={(event) => defaultItems.length && openRowContextMenu("default", event)}
-                onKeyDown={(event) => defaultItems.length && onRowKeyDown("default", event)}
+                onKeyDown={(event) => (defaultItems.length || (catalog?.supported && onRename)) && onRowKeyDown("default", event, catalog?.supported && onRename ? defaultEntry : null)}
               >
                 <DesktopAccountLabel account={defaultEntry} />
               </button>
@@ -555,11 +582,12 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
                   title={title(a) + (a.running ? " " + tr("· 运行中") : " " + tr("· 未启动"))}
                   aria-label={title(a) + (pending === a.id ? " " + tr("· 处理中") : a.running ? " " + tr("· 运行中") : " " + tr("· 未启动"))}
                   aria-pressed={active}
+                  aria-keyshortcuts={!rowDisabled && onRename ? "F2" : undefined}
                   className="sidebar-link"
                   disabled={rowDisabled}
                   onClick={() => model.act(a, "start")}
                   onContextMenu={(event) => hasRowActions && openRowContextMenu(a.id, event)}
-                  onKeyDown={(event) => hasRowActions && onRowKeyDown(a.id, event)}
+                  onKeyDown={(event) => hasRowActions && onRowKeyDown(a.id, event, onRename ? a : null)}
                 >
                   <DesktopAccountLabel account={a} />
                 </button>

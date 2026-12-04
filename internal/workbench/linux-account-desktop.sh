@@ -240,12 +240,17 @@ fi
 printf '%s\n' "$display_scale" > "$XDG_RUNTIME_DIR/display-scale"
 printf '%s\n' "$display_scale" > "$XDG_RUNTIME_DIR/base-display-scale"
 dpi=$(awk -v scale="$display_scale" 'BEGIN {printf "%.0f", scale * 96 * 1024}')
+cursor_size=$(awk -v scale="$display_scale" 'BEGIN {s = int(scale * 18 + 0.5); if (s < 24) s = 24; if (s > 48) s = 48; printf "%d", s}')
+export XCURSOR_SIZE="$cursor_size"
 # Start with the logical size an earlier version had at 96 DPI.
 geometry=$(awk -v scale="$display_scale" 'BEGIN {printf "%dx%d", 1280 * scale, 800 * scale}')
 Xtigervnc -displayfd 3 3>"$XDG_RUNTIME_DIR/display" -geometry "$geometry" -depth 24 -rfbport -1 -rfbunixpath "$XDG_RUNTIME_DIR/vnc.sock" -rfbunixmode 0600 -auth "$XAUTHORITY" -nolisten tcp -SecurityTypes VncAuth -PasswordFile "$XDG_RUNTIME_DIR/vnc-password" &
 for _ in {1..100}; do test -s "$XDG_RUNTIME_DIR/display" && break; sleep .05; done
 export DISPLAY=":$(cat "$XDG_RUNTIME_DIR/display")"
 xauth -f "$XAUTHORITY" add "$DISPLAY" . "$cookie"
+if command -v xrdb >/dev/null 2>&1; then
+  printf 'Xcursor.size: %s\n' "$cursor_size" | xrdb -merge 2>/dev/null || true
+fi
 # The environment file's values win over the unit's own Environment=, so the
 # account's region arrives under other names and is applied here.
 if [[ -n "${account_tz:-}" ]]; then export TZ=$account_tz; fi
@@ -301,7 +306,7 @@ if [ -n "$guest_theme" ]; then
     fi
   fi
 fi
-{ printf 'Xft/DPI %s\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI %s\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\n' "$dpi" "$dpi"; cat "$XDG_RUNTIME_DIR/xsettings.fixed"; } > "$XDG_RUNTIME_DIR/xsettings.conf"
+{ printf 'Xft/DPI %s\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI %s\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\nGtk/CursorThemeSize %s\n' "$dpi" "$dpi" "$cursor_size"; cat "$XDG_RUNTIME_DIR/xsettings.fixed"; } > "$XDG_RUNTIME_DIR/xsettings.conf"
 xsettingsd --config="$XDG_RUNTIME_DIR/xsettings.conf" &
 printf '%s\n' "$!" > "$XDG_RUNTIME_DIR/xsettings.pid"
 python3 - <<'PYSETTINGS'

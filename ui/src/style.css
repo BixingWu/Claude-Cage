@@ -38,8 +38,8 @@
   --button-ink: #ffffff;
   --link: #b35435;
   --success: #2c7a52;
-  --warning: #af7a22;
-  --danger: #c43d3d;
+  --warning: #9f6b17;
+  --danger: #b83b3b;
   --error: var(--danger);
   --inactive: #a3a3a3;
   --soft: var(--chrome);
@@ -2026,7 +2026,8 @@ svg {
   border-radius: 2px;
   background: var(--project-color);
 }
-.sidebar-project[data-project-color] .project-disclosure > svg:first-child {
+.sidebar-project[data-project-color] .project-disclosure > svg:first-child,
+.content-breadcrumb > button[data-project-color] > svg:first-child {
   color: var(--project-color);
 }
 .modal:has(.project-appearance-form) {
@@ -2396,11 +2397,19 @@ svg {
   outline-offset: -2px;
 }
 @media (hover: none) {
+  .row-action-slot {
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .row-action-slot > .account-desktop-status {
+    position: static;
+    width: 14px;
+    height: 26px;
+  }
   .row-more-button:not(:disabled) {
     opacity: 0.72;
-  }
-  .account-desktop-row:has(.row-more-button:not(:disabled)) .row-action-slot > .account-desktop-status {
-    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3569,13 +3578,6 @@ svg {
   opacity: 1;
 }
 
-.brand-logo,
-.sidebar-expand-logo {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-  border-radius: 4px;
-}
 .sidebar-expand-icon {
   display: none;
 }
@@ -4029,7 +4031,8 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 }
 /* Align tree guide lines directly under the center of 16px parent icons (10 + 8 = 18px) */
 .account-desktop-list {
-  margin: 2px 0 4px 17.5px;
+  margin: 2px 0 4px;
+  margin-inline-start: 17.5px;
   padding-inline-start: 8px;
   border-inline-start: 1px solid var(--line-subtle);
 }
@@ -4040,12 +4043,14 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 }
 .account-desktop-list .account-desktop-row > .sidebar-link {
   min-height: 32px;
-  padding: 5px 4px 5px 10px;
+  padding-block: 5px;
+  padding-inline: 10px 4px;
   gap: 9px;
 }
 .account-desktop-list .desktop-create > .sidebar-link {
   min-height: 32px;
-  padding: 5px 8px 5px 10px;
+  padding-block: 5px;
+  padding-inline: 10px 8px;
   gap: 9px;
 }
 .account-desktop-list .desktop-create-plus {
@@ -4055,9 +4060,11 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
   box-sizing: border-box;
 }
 .sidebar-tabs {
-  margin: 2px 0 4px 17.5px;
-  padding: 0 0 0 8px;
-  border-left: 1px solid var(--line-subtle);
+  margin: 2px 0 4px;
+  margin-inline-start: 17.5px;
+  padding: 0;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--line-subtle);
 }
 .sidebar-tab {
   min-height: 32px;
@@ -4066,13 +4073,16 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 }
 .sidebar-tab > :is(button[role="tab"], .sidebar-session) {
   min-height: 32px;
-  padding: 5px 4px 5px 8px;
+  padding-block: 5px;
+  padding-inline: 8px 4px;
   gap: 9px;
 }
 .project-session-toggle {
   width: calc(100% - 25.5px);
-  margin: 0 0 4px 25.5px;
-  padding: 5px 8px 5px 33px;
+  margin: 0 0 4px;
+  margin-inline-start: 25.5px;
+  padding-block: 5px;
+  padding-inline: 33px 8px;
 }
 
 /* Monochrome sidebar micro-icon visual harmony */
@@ -4153,10 +4163,18 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 .update-center-trigger.open .update-center-chevron {
   transform: rotate(180deg);
 }
-.update-center-collapsed-trigger {
+.status-bar-slot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.update-center-collapsed-trigger,
+.status-bar .update-center-collapsed-trigger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
@@ -4165,18 +4183,26 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-.update-center-collapsed-trigger:hover {
+.update-center-collapsed-trigger:hover:not(:disabled),
+.update-center-collapsed-trigger.open,
+.status-bar .update-center-collapsed-trigger:hover:not(:disabled),
+.status-bar .update-center-collapsed-trigger.open {
   background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+  color: var(--strong);
 }
 .update-center-popover {
   position: fixed;
-  z-index: 950;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--paper);
   color: var(--ink);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28), 0 2px 6px rgb(0 0 0 / 0.14);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
 }
 .update-center-header {
@@ -4206,6 +4232,8 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
   display: grid;
   padding: 6px;
   gap: 4px;
+  overflow-y: auto;
+  min-height: 0;
 }
 .update-center-row {
   display: flex;
@@ -4265,9 +4293,11 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
   background: var(--button);
   color: var(--button-ink);
   border: 1px solid transparent;
+  box-shadow: none;
 }
 .update-center-action.primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--button) 90%, var(--button-ink));
+  border-color: transparent;
 }
 .update-center-action.secondary {
   background: transparent;
@@ -4312,10 +4342,14 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 .update-center-trigger:active:not(:disabled) {
   background: var(--selected);
 }
+.sidebar-brand:focus-visible,
+.sidebar-footer-actions .account-trigger:focus-visible,
 .sidebar-link:focus-visible,
 .sidebar-status:focus-visible,
 .update-center-trigger:focus-visible,
-.project-disclosure:focus-visible {
+.update-center-collapsed-trigger:focus-visible,
+.project-disclosure:focus-visible,
+.sidebar-tab > :is(button[role="tab"], .sidebar-session):focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
@@ -4328,9 +4362,13 @@ html[dir="rtl"] .browser-header-cell { direction: rtl; }
 }
 .sidebar-scroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: transparent;
+  background-color: transparent;
 }
 .sidebar-scroll:hover::-webkit-scrollbar-thumb,
 .sidebar-scroll[data-scrolling="true"]::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 28%, transparent);
+  background-color: color-mix(in srgb, var(--muted) 28%, transparent);
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb:hover,
+.sidebar-scroll[data-scrolling="true"]::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--muted) 48%, transparent);
 }

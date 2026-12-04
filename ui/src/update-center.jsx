@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from "react-dom";
 import { ChevronUp, ExternalLink, LoaderCircle, RefreshCw, X } from "lucide-react";
 import { api, native, nativeAvailable } from "./api";
-import { activeInterfaceLanguage } from "./interface-language.mjs";
+import { activeInterfaceLanguage, useTranslation } from "./interface-language.mjs";
 import { localizeBackendMessage } from "./backend-message.mjs";
 import {
   UPDATE_JOB_KINDS,
@@ -18,12 +18,12 @@ const WAKE_RECHECK_MIN_MS = 2 * 60 * 1000;
 
 function isChineseLocale() {
   const lang = activeInterfaceLanguage();
-  return lang === "zh-CN" || lang === "zh-TW";
+  return lang === "zh-CN" || lang === "zh-TW" || lang === "zh-HK";
 }
 
 function copy(zh, en, zhTW) {
   const lang = activeInterfaceLanguage();
-  if (lang === "zh-TW") return zhTW || zh;
+  if (lang === "zh-TW" || lang === "zh-HK") return zhTW || zh;
   if (lang === "zh-CN") return zh;
   return en;
 }
@@ -69,9 +69,15 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
     [authenticated],
   );
 
-  // Initial check + re-check when VM transitions to online/open.
+  // Initial check + re-check when VM transitions to online/open; clear local state if unauthenticated or switched to remote host.
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated) {
+      lastVmOpenRef.current = false;
+      lastCheckAtRef.current = 0;
+      setItems([]);
+      setError("");
+      return;
+    }
     const becameOpen = vmOpen && !lastVmOpenRef.current;
     lastVmOpenRef.current = vmOpen;
     if (becameOpen || items.length === 0) {
@@ -236,6 +242,7 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
 }
 
 export function UpdateCenterNotice({ model, collapsed = false }) {
+  const tr = useTranslation();
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState(null);
   const triggerRef = useRef(null);
@@ -253,10 +260,11 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const width = 286;
+    const width = Math.min(300, Math.max(200, window.innerWidth - 20));
     const left = Math.max(10, Math.min(rect.left, window.innerWidth - width - 10));
     const bottom = Math.max(10, window.innerHeight - rect.top + 8);
-    setCoords({ left, bottom, width });
+    const maxHeight = Math.max(140, window.innerHeight - bottom - 12);
+    setCoords({ left, bottom, width, maxHeight });
   }, []);
 
   useLayoutEffect(() => {
@@ -268,18 +276,28 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
 
   useEffect(() => {
     if (!open) return;
+    const closeAndFocus = () => {
+      setOpen(false);
+      if (triggerRef.current?.isConnected) triggerRef.current.focus();
+    };
     const onPointerDown = (event) => {
       if (triggerRef.current?.contains(event.target) || popoverRef.current?.contains(event.target)) return;
       setOpen(false);
     };
     const onKeyDown = (event) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeAndFocus();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("cage-close-modal", closeAndFocus);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("cage-close-modal", closeAndFocus);
     };
   }, [open]);
 
@@ -310,7 +328,7 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
     if (item.kind === "components") return copy("需要同步运行环境", "Sync required", "需要同步執行環境");
     const span = formatVersionSpan(item.current, item.latest);
     if (item.kind === "upstream-cage") {
-      const note = copy("查看后决定是否合并", "Review before merging", "檢視後決定是否合併");
+      const note = copy("手动合并", "Manual merge", "手動合併");
       return span ? `${span} · ${note}` : note;
     }
     return span;
@@ -329,9 +347,14 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
       <div
         ref={popoverRef}
         className="update-center-popover"
-        role="dialog"
+        role="region"
         aria-label={copy("可用更新", "Available updates", "可用更新")}
-        style={{ left: `${coords.left}px`, bottom: `${coords.bottom}px`, width: `${coords.width}px` }}
+        style={{
+          left: `${coords.left}px`,
+          bottom: `${coords.bottom}px`,
+          width: `${coords.width}px`,
+          maxHeight: `${coords.maxHeight}px`,
+        }}
       >
         <div className="update-center-header">
           <strong>{copy("可用更新", "Updates", "可用更新")}</strong>
@@ -374,7 +397,10 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
                     type="button"
                     className={`update-center-action ${item.kind === "upstream-cage" ? "secondary" : "primary"}`}
                     disabled={busy && item.kind !== "upstream-cage"}
-                    onClick={() => void model.runAction(item)}
+                    onClick={() => {
+                      if (item.kind !== "claude-code") setOpen(false);
+                      void model.runAction(item);
+                    }}
                   >
                     {itemBusy ? <LoaderCircle size={12} className="spin" /> : null}
                     <span>{renderActionLabel(item)}</span>
@@ -398,7 +424,7 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
         </div>
         {model.error && (
           <p className="update-center-error" role="alert">
-            {localizeBackendMessage(model.error, (s) => s)}
+            {localizeBackendMessage(model.error, tr)}
           </p>
         )}
       </div>,
@@ -411,7 +437,7 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
         <button
           ref={triggerRef}
           type="button"
-          className="update-center-collapsed-trigger"
+          className={`update-center-collapsed-trigger${open ? " open" : ""}${busy ? " busy" : ""}`}
           aria-expanded={open}
           title={summaryLabel}
           onClick={() => setOpen((v) => !v)}

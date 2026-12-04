@@ -9,7 +9,8 @@ export function displayDensity(value) {
 
 export function densitySettings(scale, theme = "") {
   const dpi = Math.round(scale * 96 * 1024);
-  let output = `Xft/DPI ${dpi}\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI ${dpi}\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\n`;
+  const cursorSize = Math.min(48, Math.max(24, Math.round(scale * 18)));
+  let output = `Xft/DPI ${dpi}\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI ${dpi}\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\nGtk/CursorThemeSize ${cursorSize}\n`;
   if (theme === "dark") output += 'Net/ThemeName "Adwaita-dark"\nGtk/ApplicationPreferDarkTheme 1\n';
   else if (theme === "light") output += 'Net/ThemeName "Adwaita"\nGtk/ApplicationPreferDarkTheme 0\n';
   return output;

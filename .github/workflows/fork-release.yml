@@ -86,7 +86,7 @@ jobs:
         run: |
           npm --prefix ui test
           npm --prefix ui run lint
-          go test ./internal/uilocale ./internal/workbench
+          go test ./internal/uilocale ./internal/cage ./internal/workbench
       - uses: actions/upload-artifact@v4
         with:
           name: fork-release-macos-arm64

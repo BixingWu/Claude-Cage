@@ -295,6 +295,12 @@ test("syncGuestTheme defaults to true, preserves explicit false, and stays exclu
   assert.equal(normalizeAppearance({}).syncGuestTheme, true);
   assert.equal(normalizeAppearance({ syncGuestTheme: false }).syncGuestTheme, false);
   assert.equal(normalizeAppearance({ syncGuestTheme: true }).syncGuestTheme, true);
+  // Partial normalization without explicit lightTheme/darkTheme preserves Claude default tokens.
+  const partial = normalizeAppearance({ syncGuestTheme: false });
+  assert.deepEqual(partial.lightTheme.colors, defaultAppearance.lightTheme.colors);
+  assert.deepEqual(partial.darkTheme.colors, defaultAppearance.darkTheme.colors);
+  assert.deepEqual(partial.lightTheme.terminal, defaultAppearance.lightTheme.terminal);
+  assert.deepEqual(partial.darkTheme.terminal, defaultAppearance.darkTheme.terminal);
   const doc = themeDocument("Theme Export", {
     ...defaultAppearance,
     syncGuestTheme: false,

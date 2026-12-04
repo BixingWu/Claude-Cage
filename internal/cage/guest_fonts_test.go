@@ -16,16 +16,16 @@ func TestGuestSetupInstallsHiDPIFonts(t *testing.T) {
 }
 
 func TestGuestStartConfiguresGrayscaleHiDPIFontconfig(t *testing.T) {
-	const startMarker = "sudo tee /etc/fonts/conf.d/72-cage-hidpi-fonts.conf >/dev/null <<'FONTCONFIG_HIDPI'\n"
+	const startMarker = "sudo tee /etc/fonts/conf.d/72-hidpi-fonts.conf >/dev/null <<'FONTCONFIG_HIDPI'\n"
 	const endMarker = "\nFONTCONFIG_HIDPI"
 	start := strings.Index(guestStart, startMarker)
 	if start < 0 {
-		t.Fatal("72-cage-hidpi-fonts.conf heredoc missing from guest-start.sh")
+		t.Fatal("72-hidpi-fonts.conf heredoc missing from guest-start.sh")
 	}
 	body := guestStart[start+len(startMarker):]
 	end := strings.Index(body, endMarker)
 	if end < 0 {
-		t.Fatal("72-cage-hidpi-fonts.conf heredoc is not terminated")
+		t.Fatal("72-hidpi-fonts.conf heredoc is not terminated")
 	}
 	xmlText := body[:end]
 
@@ -36,7 +36,7 @@ func TestGuestStartConfiguresGrayscaleHiDPIFontconfig(t *testing.T) {
 			break
 		}
 		if err != nil {
-			t.Fatalf("72-cage-hidpi-fonts.conf is not valid XML: %v", err)
+			t.Fatalf("72-hidpi-fonts.conf is not valid XML: %v", err)
 		}
 	}
 	for _, want := range []string{
@@ -47,7 +47,7 @@ func TestGuestStartConfiguresGrayscaleHiDPIFontconfig(t *testing.T) {
 		`<family>JetBrains Mono</family>`,
 	} {
 		if !strings.Contains(xmlText, want) {
-			t.Errorf("72-cage-hidpi-fonts.conf missing %s", want)
+			t.Errorf("72-hidpi-fonts.conf missing %s", want)
 		}
 	}
 }

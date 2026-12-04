@@ -102,7 +102,7 @@ func TestDesktopResizeScriptAppliesTheViewersDensity(t *testing.T) {
 		t.Fatalf("applied density not reported: %q", output)
 	}
 	// A session of an earlier version keeps the one setting it had plus explicit Xft font rendering.
-	if conf := read(filepath.Join(desktop, "xsettings.conf")); conf != "Xft/DPI 122880\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI 122880\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle \"hintslight\"\nXft/RGBA \"none\"\nGtk/DecorationLayout \":\"\n" {
+	if conf := read(filepath.Join(desktop, "xsettings.conf")); conf != "Xft/DPI 122880\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI 122880\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle \"hintslight\"\nXft/RGBA \"none\"\nGtk/CursorThemeSize 24\nGtk/DecorationLayout \":\"\n" {
 		t.Fatalf("settings: %q", conf)
 	}
 	if read(filepath.Join(desktop, "display-scale")) != "1.25\n" || read(filepath.Join(desktop, "desktop-size")) != "1000 800 1.25\n" {
@@ -116,7 +116,7 @@ func TestDesktopResizeScriptAppliesTheViewersDensity(t *testing.T) {
 	// A density change keeps the session's other settings, such as reduced animations.
 	write(filepath.Join(desktop, "xsettings.fixed"), "Gtk/DecorationLayout \":\"\nGtk/EnableAnimations 0\n", 0o600)
 	resize("1.5")
-	if conf := read(filepath.Join(desktop, "xsettings.conf")); conf != "Xft/DPI 147456\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI 147456\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle \"hintslight\"\nXft/RGBA \"none\"\nGtk/DecorationLayout \":\"\nGtk/EnableAnimations 0\n" {
+	if conf := read(filepath.Join(desktop, "xsettings.conf")); conf != "Xft/DPI 147456\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI 147456\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle \"hintslight\"\nXft/RGBA \"none\"\nGtk/CursorThemeSize 27\nGtk/DecorationLayout \":\"\nGtk/EnableAnimations 0\n" {
 		t.Fatalf("settings: %q", conf)
 	}
 	reloads(2)

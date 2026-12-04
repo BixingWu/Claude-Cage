@@ -77,13 +77,22 @@ func defaultAppearance() Appearance {
 				"danger":    "#b83b3b",
 			},
 			Terminal: map[string]string{
-				"red":         "#b83b3b",
-				"green":       "#2c7a52",
-				"yellow":      "#9f6b17",
-				"blue":        "#3564a8",
-				"magenta":     "#884a92",
-				"cyan":        "#287373",
-				"brightBlack": "#72716b",
+				"black":         "#2e2e2b",
+				"red":           "#b83b3b",
+				"green":         "#2c7a52",
+				"yellow":        "#9f6b17",
+				"blue":          "#3564a8",
+				"magenta":       "#884a92",
+				"cyan":          "#287373",
+				"white":         "#5c5b56",
+				"brightBlack":   "#72716b",
+				"brightRed":     "#a12d2d",
+				"brightGreen":   "#216643",
+				"brightYellow":  "#87580d",
+				"brightBlue":    "#29528f",
+				"brightMagenta": "#73397d",
+				"brightCyan":    "#1e5e5e",
+				"brightWhite":   "#141413",
 			},
 		},
 		Dark: AppearanceTheme{
@@ -112,14 +121,22 @@ func defaultAppearance() Appearance {
 				"danger":    "#d96666",
 			},
 			Terminal: map[string]string{
-				"red":         "#e07a7a",
-				"green":       "#6ec494",
-				"yellow":      "#e0b869",
-				"blue":        "#7ca8e0",
-				"magenta":     "#c292d6",
-				"cyan":        "#6ec0bd",
-				"white":       "#e8e6df",
-				"brightBlack": "#8a8880",
+				"black":         "#333330",
+				"red":           "#e07a7a",
+				"green":         "#6ec494",
+				"yellow":        "#e0b869",
+				"blue":          "#7ca8e0",
+				"magenta":       "#c292d6",
+				"cyan":          "#6ec0bd",
+				"white":         "#e8e6df",
+				"brightBlack":   "#8a8880",
+				"brightRed":     "#eb8c8c",
+				"brightGreen":   "#82d4a6",
+				"brightYellow":  "#ebd688",
+				"brightBlue":    "#94baeb",
+				"brightMagenta": "#d2a8e3",
+				"brightCyan":    "#86d1ce",
+				"brightWhite":   "#faf9f5",
 			},
 		},
 		UIFontSize:     14,
@@ -236,6 +253,20 @@ func (s *Server) saveAppearance(w http.ResponseWriter, r *http.Request) {
 
 func readCodexAppearance(configPath string) (Appearance, error) {
 	a := defaultAppearance()
+	a.Light = AppearanceTheme{
+		Preset:   "codex",
+		Accent:   "#339cff",
+		Surface:  "#ffffff",
+		Ink:      "#1a1c1f",
+		Contrast: 45,
+	}
+	a.Dark = AppearanceTheme{
+		Preset:   "codex",
+		Accent:   "#339cff",
+		Surface:  "#181818",
+		Ink:      "#ffffff",
+		Contrast: 60,
+	}
 	a.CodeFontSize = 12
 	var config struct {
 		Desktop struct {

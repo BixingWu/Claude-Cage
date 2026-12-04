@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Columns2, Rows2, Archive, ArrowLeft, ArrowRight, ChevronRight, FolderOpen,
+import { Columns2, Rows2, Archive, ArrowLeft, ArrowRight, ChevronRight,
   Globe2, Cookie, Settings, Puzzle, ScanEye, Maximize2, MoreHorizontal, PanelLeftOpen, Plus, RefreshCw, X } from "lucide-react";
 import { BrowserVaultBar } from "./password-vault";
 import { WorkspaceTabs } from "./workspace-tabs";
@@ -8,13 +8,14 @@ import { BrowserDownloads } from "./browser-downloads";
 import { BrowserCookies } from "./browser-cookies";
 import { BrowserHistory } from "./browser-history";
 import { BrowserAddressBar } from "./browser-address-bar";
-import { tabName } from "./workspace-state.mjs";
+import { ProjectIcon } from "./project-appearance";
+import { projectAppearance, tabName } from "./workspace-state.mjs";
 import { isMac, shortcut } from "./platform.mjs";
 import logo from "./logo.png";
 import { useTranslation } from "./interface-language.mjs";
 
 export const ExpandSidebar = ({ onClick }) => { const tr = useTranslation(); return  <button className="icon-button sidebar-expand"
-  aria-label={tr("展开侧栏")} onClick={onClick}>
+  aria-label={tr("展开侧栏")} title={tr("展开侧栏")} onClick={onClick}>
   <img className="sidebar-expand-logo" src={logo} alt="" />
   <PanelLeftOpen className="sidebar-expand-icon" size={18} />
 </button>; };
@@ -22,11 +23,12 @@ export const ExpandSidebar = ({ onClick }) => { const tr = useTranslation(); ret
 export const ExpandPane = ({ onClick }) => { const tr = useTranslation(); return  <button className="icon-button expand-pane"
   aria-label={tr("退出分屏")} title={tr("在整个工作区显示此页")} onClick={onClick}><Maximize2 size={14} /></button>; };
 
-export function TerminalHeader({ tab, contentWorkspace, project, metadata, terminalDetail, terminalDetailHint,
+export function TerminalHeader({ tab, contentWorkspace, project, projectAppearances = {}, metadata, terminalDetail, terminalDetailHint,
   accountControl, onHome, canSplit, onSplit, busy, onClose, sidebarButton, exitButton, location, triggerRef, menu }) {
   const tr = useTranslation();
   // Matches closeTab: only a running conversation terminal is archived; an ended one is just closed.
   const archives = tab?.cli_session_id && !tab.closed;
+  const appearance = projectAppearance(projectAppearances, contentWorkspace);
   return <header className="chrome terminal-chrome">
     <div className="content-heading">
       {sidebarButton}
@@ -35,9 +37,10 @@ export function TerminalHeader({ tab, contentWorkspace, project, metadata, termi
           onClick={onHome}
           title={contentWorkspace}
           data-terminal-location={location}
+          data-project-color={appearance.color || undefined}
           ref={triggerRef}
         >
-          <FolderOpen size={15} />
+          <ProjectIcon icon={appearance.icon} expanded size={15} />
           <span>{project}</span>
         </button>
         {tab && (
@@ -110,8 +113,16 @@ export function BrowserHeader({ vault, onManageVault, tab, tabs, metadata, ready
     const dismiss = event => {
       if (!toolsMenu.current?.contains(event.target) && !toolsTrigger.current?.contains(event.target)) setToolsOpen(false);
     };
+    const closeMenu = () => {
+      setToolsOpen(false);
+      toolsTrigger.current?.focus();
+    };
     document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
+    document.addEventListener("cage-close-modal", closeMenu);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("cage-close-modal", closeMenu);
+    };
   }, [toolsOpen]);
   const menuKey = event => {
     if (event.key === "Tab") {

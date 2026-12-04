@@ -443,6 +443,14 @@ export function PluginPagesNav({ pages, selected, floatingOpen = [], desktopRunn
                   const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
                   openRowMenu(page.key, more, { x: event.clientX, y: event.clientY });
                 }}
+                onKeyDown={(event) => {
+                  if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
+                    if (!isRunning || !onDesktopStop || disabled) return;
+                    event.preventDefault();
+                    const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
+                    openRowMenu(page.key, more);
+                  }
+                }}
               >
                 <PluginPageIcon key={page.icon} src={page.icon} />
                 <span className="sidebar-link-label">{page.title}</span>

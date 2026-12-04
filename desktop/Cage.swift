@@ -118,7 +118,10 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             }
         } catch {
             let alert = NSAlert()
-            alert.messageText = error is CageUpdateBusy ? "Cage 更新进行中" : "无法打开 Cage 工作台"
+            let isChinese = Locale.preferredLanguages.first?.hasPrefix("zh") ?? true
+            alert.messageText = error is CageUpdateBusy
+                ? (isChinese ? "ClaudeCage 更新进行中" : "ClaudeCage update in progress")
+                : (isChinese ? "无法打开 ClaudeCage 工作台" : "Unable to open ClaudeCage workbench")
             alert.informativeText = error.localizedDescription
             alert.runModal()
             return
@@ -144,7 +147,7 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 850), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "ClaudeCage"
         window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
+        window.titlebarAppearsTransparent = false
         window.backgroundColor = .windowBackgroundColor
         window.minSize = NSSize(width: 820, height: 580)
         window.isReleasedWhenClosed = false
@@ -297,7 +300,6 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     @objc private func closeTab() { action("closeTab") }
     @objc private func closeWindow() { window.close() }
     @objc private func requestQuit() { NSApp.terminate(nil) }
-    @objc private func checkApplicationUpdate() { _ = appUpdater?.handle("check") }
     @objc private func retryConnection() {
         if webViewReloadNeeded { installWebView() }
         bootstrap()
@@ -509,19 +511,31 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         return ["fileSelection": id, "count": urls.count]
     }
     private func showError(_ text: String) { CageDiagnostics.record(text); loading.stringValue = CageLanguage.text(text); loading.isHidden = false; retry.isHidden = false; webView.isHidden = true }
+    private static func parseHexColor(_ value: Any?) -> NSColor? {
+        guard let text = value as? String, text.hasPrefix("#"), text.count == 7,
+              let hex = UInt32(text.dropFirst(), radix: 16) else { return nil }
+        return NSColor(srgbRed: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255, alpha: 1)
+    }
     private func applyAppearance(_ value: [String:Any]) {
         let mode = value["mode"] as? String ?? "system"
         NSApp.appearance = mode == "system" ? nil : NSAppearance(named: mode == "dark" ? .darkAqua : .aqua)
-        let translucent = value["translucent"] as? Bool ?? false
+        let effectiveDark = mode == "dark" || (mode == "system" && NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+        let effectiveVariant = effectiveDark ? "dark" : "light"
+        let cachedVariant = value["variant"] as? String
+        let variantMatches = cachedVariant == nil || cachedVariant == effectiveVariant
+        let translucent = value["translucent"] as? Bool ?? (value["translucent"] == nil)
         backdrop.isHidden = !translucent
         window.isOpaque = !translucent
-        if let background = value["background"] as? String, background.hasPrefix("#"), background.count == 7,
-           let hex = UInt32(background.dropFirst(), radix: 16) {
-            window.backgroundColor = NSColor(srgbRed: Double((hex >> 16) & 255)/255, green: Double((hex >> 8) & 255)/255, blue: Double(hex & 255)/255, alpha: 1)
+        if variantMatches, let color = Self.parseHexColor(value["background"]) {
+            window.backgroundColor = color
         } else {
-            window.backgroundColor = .windowBackgroundColor
+            window.backgroundColor = Self.parseHexColor(effectiveDark ? "#1a1a18" : "#f4f3ee") ?? .windowBackgroundColor
         }
-        loading.textColor = .labelColor
+        if variantMatches, let ink = Self.parseHexColor(value["foreground"]) {
+            loading.textColor = ink
+        } else {
+            loading.textColor = Self.parseHexColor(effectiveDark ? "#e8e6df" : "#2e2e2b") ?? .labelColor
+        }
     }
     private func presentNavigationError(_ error: Error) {
         CageDiagnostics.record("Workbench navigation failed: \(error)")
@@ -630,7 +644,9 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             replyHandler(true, nil)
         case "appearance":
             guard let mode = body["mode"] as? String, ["system", "light", "dark"].contains(mode), let background = body["background"] as? String, background.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil else { replyHandler(nil,"外观参数无效"); return }
-            let value: [String:Any] = ["mode":mode,"background":background,"translucent":body["translucent"] as? Bool ?? false]
+            var value: [String:Any] = ["mode":mode,"background":background,"translucent":body["translucent"] as? Bool ?? false]
+            if let variant = body["variant"] as? String, ["light", "dark"].contains(variant) { value["variant"] = variant }
+            if let foreground = body["foreground"] as? String, foreground.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil { value["foreground"] = foreground }
             UserDefaults.standard.set(value, forKey: "cage.windowAppearance")
             applyAppearance(value)
             replyHandler(true,nil)

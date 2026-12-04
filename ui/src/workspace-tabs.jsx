@@ -32,7 +32,7 @@ export function TabIcon({ kind, favicon, agent, accountNumber, size = 16 }) {
       /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(favicon) && failed !== favicon)
     return <img src={favicon} className="tab-favicon" alt="" width={size} height={size}
       draggable={false} onError={() => setFailed(favicon)} />;
-  return <Globe2 size={size} />;
+  return <Globe2 size={size} strokeWidth={1.7} />;
 }
 
 // Active content carries the strongest emphasis; titles and actions use the
@@ -142,7 +142,7 @@ export function WorkspaceTabs({
   const startDrag = (event, tab) => {
     suppressClick.current = false;
     if (busy || (!ready && tab.kind !== "terminal") || event.button !== 0 ||
-        !event.isPrimary || event.target.closest(".tab-close, .terminal-row-actions, .row-action-slot, .row-more-button, .session-owner")) return;
+        !event.isPrimary || event.target.closest(".tab-close, .row-action-slot, .row-more-button, .session-owner")) return;
     const items = [...list.current.querySelectorAll(":scope > [data-tab-id]")].map((node) => ({
       id: node.dataset.tabId,
       left: node.offsetLeft,
@@ -420,7 +420,7 @@ export function WorkspaceTabs({
                   if (target && !tabs[target.at].historySession) onSelect(tabs[target.at].id, false);
                 }}
               >
-                <TabIcon kind={tab.kind} favicon={tab.favicon} size={15}
+                <TabIcon kind={tab.kind} favicon={tab.favicon} size={horizontal || vertical ? 15 : 16}
                   agent={tab.terminalKind === "claude" || tab.terminalKind === "claude-login" || Boolean(tab.cli_session_id) || Boolean(tab.claude_account_id)}
                   accountNumber={tab.claudeAccountNumber} />
                 <span>{title}</span>

@@ -621,7 +621,7 @@ function App() {
   const confirm = (options) =>
     new Promise((resolve) => setDialog({ ...options, resolve }));
   const updateCenter = useUpdateCenter({
-    authenticated: Boolean(serverStatus),
+    authenticated: Boolean(serverStatus) && !isRemoteClient(),
     vmRunning: running,
     ready: Boolean(status?.ready),
     networkPaused: Boolean(status?.network_paused),
@@ -1915,6 +1915,7 @@ function App() {
       />
     ) : null;
     return <TerminalHeader tab={tab} project={tr(projectName(path, groups, tr("新项目")))} metadata={metadata}
+      projectAppearances={savedProjectAppearance[tabLayoutKey] || {}}
       contentWorkspace={path} terminalDetail={detail} terminalDetailHint={tab?.claude_account_source === "default"
         ? "此终端按启动时的普通终端登录标记。若普通终端已换号，请重新打开工作会话确认身份。" : detail}
       accountControl={accountControl}
@@ -2051,8 +2052,8 @@ function App() {
     return (
       <>
         <div className="boot-screen">
-          <div className="brand-mark">C</div>
-          <h1>Cage</h1>
+          <img className="welcome-logo" src={logo} alt="" />
+          <h1>ClaudeCage</h1>
           <p>
             <LoaderCircle size={16} className="spin" />
             {tr("正在连接工作区…")}
@@ -2409,7 +2410,7 @@ function App() {
             {showHome && (
               <div className="welcome">
                 <div className="welcome-content">
-                  <img className="welcome-logo" src={logo} alt="Cage" />
+                  <img className="welcome-logo" src={logo} alt="" />
                   {storageRecovery ? <>
                     <h1>{tr("环境存储需要恢复")}</h1>
                     <p className="welcome-subtitle"><SafetyMessage message={status.storage_recovery.error} /></p>
@@ -2616,8 +2617,12 @@ function App() {
             {sidebarCollapsed && (pluginDesktopOpen || (!managementPage && desktopOpen && !storageRecovery)) && (
               <span className="desktop-sidebar-reveal" title={tr("展开侧栏")}>{sidebarButton()}</span>
             )}
-            {sidebarCollapsed && <AppUpdateButton updates={appUpdates} />}
-            {sidebarCollapsed && <UpdateCenterNotice model={updateCenter} collapsed />}
+            {sidebarCollapsed && (
+              <span className="status-bar-slot">
+                <AppUpdateButton updates={appUpdates} />
+                <UpdateCenterNotice model={updateCenter} collapsed />
+              </span>
+            )}
             <button onClick={() => setSafetyOpen(true)} title={tr("网络与隔离检查")}>
               <EnvironmentShield
                 size={14}

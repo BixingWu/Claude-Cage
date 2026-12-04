@@ -2,7 +2,7 @@ import { DesktopList } from "./account-desktops";
 import { HostPluginsNav, HostPluginsSidebar, PluginPagesNav } from "./host-plugins";
 import { RowActionMenu } from "./row-action-menu";
 import { shortcut } from "./platform.mjs";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CircleAlert,
@@ -57,164 +57,62 @@ function ProjectActionMenu({
   onRemove,
 }) {
   const tr = useTranslation();
-  const node = useRef(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const [position, setPosition] = useState(() => ({
-    left: menu.point?.x ?? 8,
-    top: menu.point?.y ?? 8,
-    ready: false,
-  }));
-
-  useLayoutEffect(() => {
-    const element = node.current;
-    const anchor = menu.anchor;
-    if (!element || !anchor?.isConnected) {
-      closeRef.current();
-      return;
-    }
-    const rect = element.getBoundingClientRect();
-    const width = rect.width || 184;
-    const height = rect.height || 210;
-    const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
-    let left;
-    let top;
-    if (menu.point) {
-      left = clamp(menu.point.x, 8, window.innerWidth - width - 8);
-      top = clamp(menu.point.y, 8, window.innerHeight - height - 8);
-    } else {
-      const box = anchor.getBoundingClientRect();
-      left = clamp(box.right - width, 8, window.innerWidth - width - 8);
-      top = box.bottom + 4 + height <= window.innerHeight - 8
-        ? box.bottom + 4
-        : Math.max(8, box.top - height - 4);
-    }
-    setPosition({ left, top, ready: true });
-    const dismiss = (restoreFocus = false) => {
-      if (restoreFocus && anchor.isConnected) anchor.focus();
-      closeRef.current();
-    };
-    const outside = (event) => {
-      if (!element.contains(event.target) && !anchor.contains(event.target)) dismiss();
-    };
-    const keydown = (event) => {
-      if (event.defaultPrevented) return;
-      if (event.key === "Escape" || event.key === "Tab") {
-        if (event.key === "Escape") event.preventDefault();
-        event.stopPropagation();
-        dismiss(event.key === "Escape");
-      } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-        event.preventDefault();
-        const items = [...element.querySelectorAll("button:not(:disabled)")];
-        if (!items.length) return;
-        const index = items.indexOf(document.activeElement);
-        const next = event.key === "Home" ? 0
-          : event.key === "End" ? items.length - 1
-          : event.key === "ArrowUp" && index < 0 ? items.length - 1
-          : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-        items[next]?.focus();
-      }
-    };
-    const closeCommand = () => dismiss(true);
-    const onScroll = (event) => {
-      if (!element.contains(event.target)) dismiss();
-    };
-    document.addEventListener("click", outside, true);
-    document.addEventListener("keydown", keydown);
-    document.addEventListener("scroll", onScroll, true);
-    document.addEventListener("cage-close-modal", closeCommand);
-    window.addEventListener("resize", closeCommand);
-    return () => {
-      document.removeEventListener("click", outside, true);
-      document.removeEventListener("keydown", keydown);
-      document.removeEventListener("scroll", onScroll, true);
-      document.removeEventListener("cage-close-modal", closeCommand);
-      window.removeEventListener("resize", closeCommand);
-    };
-  }, [menu]);
-
-  // A hidden menu cannot take focus, so wait until the position is applied.
-  useEffect(() => {
-    if (position.ready) node.current?.querySelector("button:not(:disabled)")?.focus();
-  }, [position.ready, menu]);
-
-  const act = (handler) => {
-    onClose();
-    handler?.();
-  };
-
-  return createPortal(
-    <div
-      ref={node}
-      id="project-action-menu"
-      className="menu project-action-menu"
-      role="menu"
-      aria-label={tr("{0} 的操作", project)}
-      style={{
-        left: position.left,
-        top: position.top,
-        visibility: position.ready ? "visible" : "hidden",
-      }}
-    >
-      <button
-        type="button"
-        role="menuitem"
-        title={tr("在 code-server 中打开项目目录")}
-        disabled={!ready || busy}
-        onClick={() => act(onEditor)}
-      >
-        <FileCode2 size={15} aria-hidden="true" />
-        {tr("打开文件")}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        disabled={busy || !onPin}
-        onClick={() => act(onPin)}
-      >
-        {pinned ? <PinOff size={15} aria-hidden="true" /> : <Pin size={15} aria-hidden="true" />}
-        {pinned ? tr("取消置顶") : tr("置顶")}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        disabled={busy || clientShare || !onRename}
-        onClick={() => act(onRename)}
-      >
-        <Pencil size={15} aria-hidden="true" />
-        {tr("重命名")}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        disabled={busy || !onAppearance}
-        onClick={() => act(onAppearance)}
-      >
-        <Palette size={15} aria-hidden="true" />
-        {tr("外观")}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        disabled={busy || !ready || clientShare || !onEdit}
-        onClick={() => act(onEdit)}
-      >
-        <PencilLine size={15} aria-hidden="true" />
-        {tr("编辑项目")}
-      </button>
-      <div className="menu-separator" role="separator" />
-      <button
-        type="button"
-        role="menuitem"
-        className="menu-item-danger"
-        disabled={busy || clientShare || !onRemove}
-        onClick={() => act(onRemove)}
-      >
-        <Trash2 size={15} aria-hidden="true" />
-        {tr("移除项目")}
-      </button>
-    </div>,
-    document.body,
+  const items = [
+    {
+      id: "editor",
+      label: tr("打开文件"),
+      title: tr("在 code-server 中打开项目目录"),
+      icon: FileCode2,
+      disabled: !ready || busy,
+      onSelect: () => onEditor?.(),
+    },
+    {
+      id: "pin",
+      label: pinned ? tr("取消置顶") : tr("置顶"),
+      icon: pinned ? PinOff : Pin,
+      disabled: busy || !onPin,
+      onSelect: () => onPin?.(),
+    },
+    {
+      id: "rename",
+      label: tr("重命名"),
+      icon: Pencil,
+      disabled: busy || clientShare || !onRename,
+      onSelect: () => onRename?.(),
+    },
+    {
+      id: "appearance",
+      label: tr("外观"),
+      icon: Palette,
+      disabled: busy || !onAppearance,
+      onSelect: () => onAppearance?.(),
+    },
+    {
+      id: "edit",
+      label: tr("编辑项目"),
+      icon: PencilLine,
+      disabled: busy || !ready || clientShare || !onEdit,
+      onSelect: () => onEdit?.(),
+    },
+    {
+      id: "remove",
+      label: tr("移除项目"),
+      icon: Trash2,
+      danger: true,
+      separatorBefore: true,
+      disabled: busy || clientShare || !onRemove,
+      onSelect: () => onRemove?.(),
+    },
+  ];
+  return (
+    <RowActionMenu
+      key={menu.path}
+      menu={menu}
+      menuId="project-action-menu"
+      label={tr("{0} 的操作", project)}
+      items={items}
+      onClose={onClose}
+    />
   );
 }
 
@@ -290,9 +188,16 @@ export function WorkspaceSidebar({
   const ssh = useSSHNavigation();
   const [sidebarPrefs, setSidebarPrefs] = useState(() => readSidebarVisibility());
   useEffect(() => {
-    const syncPrefs = (event) => setSidebarPrefs(event.detail || readSidebarVisibility());
+    const syncPrefs = (event) => setSidebarPrefs(event?.detail || readSidebarVisibility());
+    const onStorage = (event) => {
+      if (!event.key || event.key === "cage.sidebarVisibility") setSidebarPrefs(readSidebarVisibility());
+    };
     window.addEventListener(SIDEBAR_VISIBILITY_EVENT, syncPrefs);
-    return () => window.removeEventListener(SIDEBAR_VISIBILITY_EVENT, syncPrefs);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(SIDEBAR_VISIBILITY_EVENT, syncPrefs);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
   const navVisibility = resolveSidebarVisibility(sidebarPrefs, { remoteActive: isRemoteClient() });
   const showSSH = Boolean(ssh && navVisibility.ssh);
@@ -443,6 +348,14 @@ export function WorkspaceSidebar({
                 const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
                 setFallbackDesktopMenu({ anchor: more, point: { x: event.clientX, y: event.clientY } });
               }}
+              onKeyDown={(event) => {
+                if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
+                  if (!defaultDesktopRunning || !onDefaultDesktopStop || !running || busy) return;
+                  event.preventDefault();
+                  const more = event.currentTarget.parentElement?.querySelector(".row-more-button") || event.currentTarget;
+                  setFallbackDesktopMenu((current) => current ? null : { anchor: more, point: null });
+                }
+              }}
             >
               <Monitor size={16} strokeWidth={1.7} />
               <span className="sidebar-link-label">Claude Desktop</span>
@@ -572,7 +485,10 @@ export function WorkspaceSidebar({
                   className="project-disclosure"
                   title={folders.join("\n")}
                   aria-expanded={expanded}
-                  aria-keyshortcuts={projects.length > 1 ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+                  aria-keyshortcuts={[
+                    !busy && !isClientProjectPath(path) && onProjectRename ? "F2" : "",
+                    projects.length > 1 ? "Alt+ArrowUp Alt+ArrowDown" : "",
+                  ].filter(Boolean).join(" ") || undefined}
                   onContextMenu={event => {
                     if (busy) return;
                     event.preventDefault();
@@ -598,6 +514,12 @@ export function WorkspaceSidebar({
                   onPointerCancel={endProjectDrag}
                   onLostPointerCapture={endProjectDrag}
                   onKeyDown={event => {
+                    if (event.key === "F2" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.repeat) {
+                      if (busy || isClientProjectPath(path) || !onProjectRename) return;
+                      event.preventDefault();
+                      onProjectRename(path);
+                      return;
+                    }
                     if ((event.key === "F10" && event.shiftKey) || event.key === "ContextMenu") {
                       if (busy) return;
                       event.preventDefault();

@@ -44,6 +44,7 @@ def display_scale():
 
 def set_display_scale(value):
     dpi = round(value * 96 * 1024)
+    cursor_size = min(48, max(24, int(value * 18 + 0.5)))
     config = Path('/run/desktop-session/xsettings.conf')
     temporary = config.with_suffix('.new')
     # A session started by an earlier version has no list of its other settings.
@@ -51,7 +52,7 @@ def set_display_scale(value):
     rest = fixed.read_text() if fixed.exists() else 'Gtk/DecorationLayout ":"\n'
     temporary.write_text(
         f'Xft/DPI {dpi}\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI {dpi}\n'
-        'Xft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\n' + rest
+        f'Xft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\nGtk/CursorThemeSize {cursor_size}\n' + rest
     )
     temporary.replace(config)
     pid = int(Path('/run/desktop-session/xsettings.pid').read_text())

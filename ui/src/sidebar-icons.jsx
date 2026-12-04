@@ -31,7 +31,7 @@ export function ClawdNavIcon({ size = 16, ...props }) {
     <svg
       width={size}
       height={size}
-      viewBox="-0.5 -3.2 17 17"
+      viewBox="0 -3 16 16"
       fill="currentColor"
       fillOpacity="0.92"
       shapeRendering="crispEdges"

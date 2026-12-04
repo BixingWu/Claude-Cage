@@ -519,10 +519,14 @@ if test -n "$manager"; then
 fi
 ` + hold + `if test -n "$manager" && test "$(cat ` + run + `/display-scale 2>/dev/null)" != "$scale"; then
   dpi=$(awk -v scale="$scale" 'BEGIN {printf "%.0f", scale * 96 * 1024}')
+  cursor_size=$(awk -v scale="$scale" 'BEGIN {s = int(scale * 18 + 0.5); if (s < 24) s = 24; if (s > 48) s = 48; printf "%d", s}')
   # A session started by an earlier version has no list of its other settings.
-  { printf 'Xft/DPI %s\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI %s\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\n' "$dpi" "$dpi"
+  { printf 'Xft/DPI %s\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI %s\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\nGtk/CursorThemeSize %s\n' "$dpi" "$dpi" "$cursor_size"
     cat ` + run + `/xsettings.fixed 2>/dev/null || printf 'Gtk/DecorationLayout ":"\n'; } > ` + run + `/xsettings.conf.new
   mv ` + run + `/xsettings.conf.new ` + run + `/xsettings.conf
+  if command -v xrdb >/dev/null 2>&1; then
+    printf 'Xcursor.size: %s\n' "$cursor_size" | xrdb -merge 2>/dev/null || true
+  fi
   kill -HUP "$manager"
   printf '%s\n' "$scale" > ` + run + `/display-scale
 fi

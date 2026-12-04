@@ -20,7 +20,7 @@ test("densities are bounded and take Chromium's 1/64 steps", () => {
   assert.equal(displayDensity(1.8), 1.796875);
   assert.equal(displayDensity(0.75), 0.75);
   for (const value of [0.74, 4.01, NaN, Infinity, "2", undefined, null]) assert.equal(displayDensity(value), null);
-  const base = 'Xft/DPI 147456\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI 147456\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\n';
+  const base = 'Xft/DPI 147456\nGdk/WindowScalingFactor 1\nGdk/UnscaledDPI 147456\nXft/Antialias 1\nXft/Hinting 1\nXft/HintStyle "hintslight"\nXft/RGBA "none"\nGtk/CursorThemeSize 27\n';
   assert.equal(densitySettings(1.5), base);
   assert.equal(
     densitySettings(1.5, "dark"),

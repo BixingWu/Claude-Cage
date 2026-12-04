@@ -200,9 +200,16 @@ function ThemeCard({ variant, value, active, onChange, codeFonts }) {
   const patch = (delta) => onChange({ ...value, preset: "custom", ...delta });
   const vars = themeVariables(value, variant);
   const terminal = terminalTheme(value, variant);
-  const presetDesc = presetInfo[value.preset]?.description
-    ? tr(presetInfo[value.preset].description)
-    : tr("自定义配色，可另存为主题以便下次使用。");
+  const lang = activeInterfaceLanguage();
+  const presetDesc = value.preset === "claude"
+    ? (lang === "zh-CN"
+      ? "与 Claude Desktop / claude.ai 一致的暖灰与陶土橙极简配色。"
+      : lang === "zh-TW" || lang === "zh-HK"
+        ? "與 Claude Desktop / claude.ai 一致的暖灰與陶土橙極簡配色。"
+        : "Warm charcoal, cream, and terracotta palette inspired by Claude Desktop.")
+    : presetInfo[value.preset]?.description
+      ? tr(presetInfo[value.preset].description)
+      : tr("自定义配色，可另存为主题以便下次使用。");
   const setColor = (field, key, color) => {
     const next = { ...value[field] };
     if (color === undefined) delete next[key];

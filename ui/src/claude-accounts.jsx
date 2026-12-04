@@ -49,6 +49,7 @@ const statusLabels = {
 };
 const localTimestampCache = new Map();
 const timeLabel = (seconds) => {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "";
   const lang = activeInterfaceLanguage();
   let formatter = localTimestampCache.get(lang);
   if (!formatter) {
@@ -378,7 +379,15 @@ function ProfileCard({ proxySources, desktopNetwork, profile, index, total, reor
           e.preventDefault();
           perform(async () => { await change({ action: "update", id: profile.id, label: savedLabel }); setRenaming(false); });
         }}>
-          <input autoFocus aria-label={tr("账号备注")} maxLength={64} placeholder={profile.email || tr("账号名称")} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <input autoFocus aria-label={tr("账号备注")} maxLength={64} placeholder={profile.email || tr("账号名称")} value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setRenaming(false);
+              }
+            }} />
           <button disabled={busy || !savedLabel} aria-label={tr("保存备注")}><Check size={15} /></button>
           <button type="button" disabled={busy} onClick={() => setRenaming(false)}>{tr("取消")}</button>
         </form> : <div className="claude-profile-name">

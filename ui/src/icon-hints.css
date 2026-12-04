@@ -7,7 +7,7 @@
   border-radius: 7px;
   background: var(--paper, #fff);
   color: var(--strong, #202020);
-  box-shadow: 0 8px 22px rgb(0 0 0 / 0.24), 0 1px 4px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-sm, 0 4px 14px rgb(0 0 0 / 0.14));
   font-size: 11.5px;
   font-weight: 450;
   line-height: 1.4;

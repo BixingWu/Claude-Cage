@@ -542,7 +542,7 @@ static void notification_send(WebKitScriptMessageReply *reply, JSCContext *conte
     GVariantBuilder actions, hints;
     g_variant_builder_init(&actions, G_VARIANT_TYPE("as"));
     g_variant_builder_add(&actions, "s", "default");
-    g_variant_builder_add(&actions, "s", "Cage");
+    g_variant_builder_add(&actions, "s", "ClaudeCage");
     g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
     g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string("io.github.lee_xeo.Cage"));
     if (sound) g_variant_builder_add(&hints, "{sv}", "sound-name", g_variant_new_string("message-new-instant"));
@@ -551,7 +551,7 @@ static void notification_send(WebKitScriptMessageReply *reply, JSCContext *conte
     send->pending = pending_reply(reply, context);
     send->target = g_strdup_printf("%s\n%s", terminal_id, connection_id);
     g_dbus_connection_call(bus, NOTIFY_NAME, NOTIFY_PATH, NOTIFY_NAME, "Notify",
-        g_variant_new("(susssasa{sv}i)", "Cage", 0, "io.github.lee_xeo.Cage", title, body, &actions, &hints, -1),
+        g_variant_new("(susssasa{sv}i)", "ClaudeCage", 0, "io.github.lee_xeo.Cage", title, body, &actions, &hints, -1),
         G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 5000, NULL, notification_sent, send);
 }
 static void language_refreshed(JsonObject *object, const GError *error, gpointer data) {

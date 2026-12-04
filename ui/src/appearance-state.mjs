@@ -51,6 +51,8 @@ export const defaultAppearance = {
 };
 export function normalizeAppearance(value = {}) {
   value = value && typeof value === "object" ? value : {};
+  const hasLight = value.lightTheme && typeof value.lightTheme === "object";
+  const hasDark = value.darkTheme && typeof value.darkTheme === "object";
   return {
     ...defaultAppearance,
     ...value,
@@ -60,8 +62,12 @@ export function normalizeAppearance(value = {}) {
     lightTheme: {
       ...defaultAppearance.lightTheme,
       ...value.lightTheme,
-      colors: { ...value.lightTheme?.colors },
-      terminal: { ...value.lightTheme?.terminal },
+      colors: hasLight
+        ? { ...value.lightTheme?.colors }
+        : { ...defaultAppearance.lightTheme.colors },
+      terminal: hasLight
+        ? { ...value.lightTheme?.terminal }
+        : { ...defaultAppearance.lightTheme.terminal },
       fonts: {
         ...defaultAppearance.lightTheme.fonts,
         ...value.lightTheme?.fonts,
@@ -70,8 +76,12 @@ export function normalizeAppearance(value = {}) {
     darkTheme: {
       ...defaultAppearance.darkTheme,
       ...value.darkTheme,
-      colors: { ...value.darkTheme?.colors },
-      terminal: { ...value.darkTheme?.terminal },
+      colors: hasDark
+        ? { ...value.darkTheme?.colors }
+        : { ...defaultAppearance.darkTheme.colors },
+      terminal: hasDark
+        ? { ...value.darkTheme?.terminal }
+        : { ...defaultAppearance.darkTheme.terminal },
       fonts: {
         ...defaultAppearance.darkTheme.fonts,
         ...value.darkTheme?.fonts,

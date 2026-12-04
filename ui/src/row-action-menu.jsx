@@ -16,8 +16,8 @@ export function RowActionMenu({
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const [position, setPosition] = useState(() => ({
-    left: menu.point?.x ?? 8,
-    top: menu.point?.y ?? 8,
+    left: 8,
+    top: 8,
     ready: false,
   }));
 
@@ -52,6 +52,9 @@ export function RowActionMenu({
     const outside = (event) => {
       if (!element.contains(event.target) && !anchor.contains(event.target)) dismiss();
     };
+    const outsideContext = (event) => {
+      if (!element.contains(event.target)) dismiss();
+    };
     const keydown = (event) => {
       if (event.defaultPrevented) return;
       if (event.key === "Escape" || event.key === "Tab") {
@@ -74,12 +77,16 @@ export function RowActionMenu({
     const onScroll = (event) => {
       if (!element.contains(event.target)) dismiss();
     };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("contextmenu", outsideContext, true);
     document.addEventListener("click", outside, true);
     document.addEventListener("keydown", keydown);
     document.addEventListener("scroll", onScroll, true);
     document.addEventListener("cage-close-modal", closeCommand);
     window.addEventListener("resize", closeCommand);
     return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("contextmenu", outsideContext, true);
       document.removeEventListener("click", outside, true);
       document.removeEventListener("keydown", keydown);
       document.removeEventListener("scroll", onScroll, true);
@@ -116,9 +123,11 @@ export function RowActionMenu({
             <button
               type="button"
               role="menuitem"
+              title={item.title}
               className={item.danger ? "menu-item-danger" : undefined}
               disabled={item.disabled}
               onClick={() => {
+                if (menu.anchor?.isConnected) menu.anchor.focus();
                 onClose();
                 item.onSelect?.(menu.anchor);
               }}
