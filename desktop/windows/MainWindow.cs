@@ -727,9 +727,9 @@ internal sealed class MainWindow : Form
                     break;
                 case "appReference":
                     var appReference = request.Text("kind") switch {
-                        "source" => "https://github.com/Lee-xeo/Claude-Cage/commits/main",
-                        "releases" => "https://github.com/Lee-xeo/Claude-Cage/releases",
-                        "proxy-migration" => "https://github.com/Lee-xeo/Claude-Cage/blob/main/docs/guide/network.md#%E4%BB%8E%E6%9C%AC%E6%9C%BA%E4%BB%A3%E7%90%86%E8%BD%AF%E4%BB%B6%E5%AF%BC%E5%85%A5",
+                        "source" => "https://github.com/BixingWu/Claude-Cage/commits/claude-cage-custom",
+                        "releases" => "https://github.com/BixingWu/Claude-Cage/releases",
+                        "proxy-migration" => "https://github.com/BixingWu/Claude-Cage/blob/claude-cage-custom/docs/guide/network.md#%E4%BB%8E%E6%9C%AC%E6%9C%BA%E4%BB%A3%E7%90%86%E8%BD%AF%E4%BB%B6%E5%AF%BC%E5%85%A5",
                         _ => throw new InvalidDataException("未知的项目页面")
                     };
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(appReference) { UseShellExecute = true });

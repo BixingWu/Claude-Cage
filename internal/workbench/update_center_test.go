@@ -8,23 +8,14 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
-
-	"github.com/Lee-xeo/Claude-Cage/internal/appupdate"
 )
 
-func TestUpdatesAvailableAggregatesAndCaches(t *testing.T) {
-	appCalls := 0
+func TestUpdatesAvailableOnlySurfacesClaudeToolsAndCaches(t *testing.T) {
 	guestCalls := 0
+	running := false
 	s := &Server{
 		guestUpdateRequired: true,
-		updateCenterAppCheck: func(ctx context.Context) (appupdate.State, error) {
-			appCalls++
-			return appupdate.State{
-				Phase:          "available",
-				CurrentVersion: "0.2.4",
-				LatestVersion:  "0.2.5",
-			}, nil
-		},
+		updateCenterVMOpen:  func() bool { return running },
 		updateCenterGuestCheck: func(ctx context.Context) (guestUpdateProbeResult, error) {
 			guestCalls++
 			return guestUpdateProbeResult{
@@ -34,10 +25,24 @@ func TestUpdatesAvailableAggregatesAndCaches(t *testing.T) {
 		},
 	}
 
-	// Simulate VM stopped: only components + upstream-cage should be returned.
-	req := httptest.NewRequest(http.MethodGet, "/api/updates/available", nil)
+	// Simulate VM stopped: Update Center returns empty list without probing guest or upstream.
+	recStopped := httptest.NewRecorder()
+	s.updatesAvailable(recStopped, httptest.NewRequest(http.MethodGet, "/api/updates/available", nil))
+	if recStopped.Code != http.StatusOK {
+		t.Fatalf("expected 200 when stopped, got %d", recStopped.Code)
+	}
+	var stoppedSnap updateCenterSnapshot
+	if err := json.Unmarshal(recStopped.Body.Bytes(), &stoppedSnap); err != nil {
+		t.Fatalf("decode stopped response: %v", err)
+	}
+	if len(stoppedSnap.Items) != 0 || guestCalls != 0 {
+		t.Fatalf("expected 0 items and 0 guest calls when stopped, got items=%+v calls=%d", stoppedSnap.Items, guestCalls)
+	}
+
+	// Simulate VM running: only claude-desktop and claude-code are returned (never components or upstream-cage).
+	running = true
 	rec := httptest.NewRecorder()
-	s.updatesAvailable(rec, req)
+	s.updatesAvailable(rec, httptest.NewRequest(http.MethodGet, "/api/updates/available", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -46,61 +51,49 @@ func TestUpdatesAvailableAggregatesAndCaches(t *testing.T) {
 		t.Fatalf("decode response: %v", err)
 	}
 	if len(snap.Items) != 2 {
-		t.Fatalf("expected 2 items (components + upstream-cage), got %+v", snap.Items)
+		t.Fatalf("expected 2 items (claude-desktop + claude-code), got %+v", snap.Items)
 	}
-	if snap.Items[0].ID != "components" || snap.Items[1].ID != "upstream-cage" {
+	if snap.Items[0].ID != "claude-desktop" || snap.Items[1].ID != "claude-code" {
 		t.Fatalf("unexpected item order: %+v", snap.Items)
 	}
-	if snap.Items[1].URL != "https://github.com/Lee-xeo/Claude-Cage/releases/tag/v0.2.5" {
-		t.Fatalf("unexpected release URL: %q", snap.Items[1].URL)
-	}
-	if appCalls != 1 || guestCalls != 0 {
-		t.Fatalf("unexpected call counts: app=%d guest=%d", appCalls, guestCalls)
+	if guestCalls != 1 {
+		t.Fatalf("expected 1 guest call, got %d", guestCalls)
 	}
 
-	// Second call within TTL hits cache without re-querying upstream.
+	// Second call within TTL hits cache without re-querying guest.
 	rec2 := httptest.NewRecorder()
 	s.updatesAvailable(rec2, httptest.NewRequest(http.MethodGet, "/api/updates/available", nil))
-	if appCalls != 1 {
-		t.Fatalf("expected cached response, got appCalls=%d", appCalls)
+	if guestCalls != 1 {
+		t.Fatalf("expected cached response, got guestCalls=%d", guestCalls)
 	}
 
 	// force=1 bypasses cache.
 	rec3 := httptest.NewRecorder()
 	s.updatesAvailable(rec3, httptest.NewRequest(http.MethodGet, "/api/updates/available?force=1", nil))
-	if appCalls != 2 {
-		t.Fatalf("expected forced refresh, got appCalls=%d", appCalls)
+	if guestCalls != 2 {
+		t.Fatalf("expected forced refresh, got guestCalls=%d", guestCalls)
 	}
 
 	// Invalidating clears cache cleanly.
 	s.invalidateUpdateCenter()
-	s.guestUpdateRequired = false
 	rec4 := httptest.NewRecorder()
 	s.updatesAvailable(rec4, httptest.NewRequest(http.MethodGet, "/api/updates/available", nil))
-	if appCalls != 3 {
-		t.Fatalf("expected refresh after invalidation, got appCalls=%d", appCalls)
-	}
-	var snap4 updateCenterSnapshot
-	if err := json.Unmarshal(rec4.Body.Bytes(), &snap4); err != nil {
-		t.Fatalf("decode snap4: %v", err)
-	}
-	if len(snap4.Items) != 1 || snap4.Items[0].ID != "upstream-cage" {
-		t.Fatalf("expected only upstream-cage after components synced, got %+v", snap4.Items)
+	if guestCalls != 3 {
+		t.Fatalf("expected refresh after invalidation, got guestCalls=%d", guestCalls)
 	}
 }
 
-func TestUpdatesAvailableRetriesSoonAfterUpstreamFailure(t *testing.T) {
+func TestUpdatesAvailableRetriesSoonAfterGuestFailure(t *testing.T) {
 	calls := 0
 	s := &Server{
-		updateCenterAppCheck: func(ctx context.Context) (appupdate.State, error) {
+		updateCenterVMOpen: func() bool { return true },
+		updateCenterGuestCheck: func(ctx context.Context) (guestUpdateProbeResult, error) {
 			calls++
 			if calls == 1 {
-				return appupdate.State{}, errors.New("temporary timeout")
+				return guestUpdateProbeResult{}, errors.New("temporary timeout")
 			}
-			return appupdate.State{
-				Phase:          "available",
-				CurrentVersion: "0.2.5",
-				LatestVersion:  "0.2.6",
+			return guestUpdateProbeResult{
+				ClaudeCode: guestToolUpdate{Installed: true, Current: "2.1.334", Latest: "2.1.335", UpdateAvailable: true},
 			}, nil
 		},
 	}
@@ -119,13 +112,13 @@ func TestUpdatesAvailableRetriesSoonAfterUpstreamFailure(t *testing.T) {
 	rec2 := httptest.NewRecorder()
 	s.updatesAvailable(rec2, httptest.NewRequest(http.MethodGet, "/api/updates/available", nil))
 	if calls != 2 {
-		t.Fatalf("expected retry after failed upstream check, got calls=%d", calls)
+		t.Fatalf("expected retry after 2m failure window, got calls=%d", calls)
 	}
 	var snap updateCenterSnapshot
 	if err := json.Unmarshal(rec2.Body.Bytes(), &snap); err != nil {
 		t.Fatalf("decode snap: %v", err)
 	}
-	if len(snap.Items) != 1 || snap.Items[0].Latest != "0.2.6" {
-		t.Fatalf("expected upstream 0.2.6 after recovery, got %+v", snap.Items)
+	if len(snap.Items) != 1 || snap.Items[0].ID != "claude-code" || snap.Items[0].Latest != "2.1.335" {
+		t.Fatalf("unexpected retry items: %+v", snap.Items)
 	}
 }

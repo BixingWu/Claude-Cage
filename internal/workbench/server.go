@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Lee-xeo/Claude-Cage/internal/appupdate"
 	"github.com/Lee-xeo/Claude-Cage/internal/cage"
 	"github.com/Lee-xeo/Claude-Cage/internal/containerenv"
 	"github.com/Lee-xeo/Claude-Cage/internal/diagnostics"
@@ -65,8 +64,7 @@ type Server struct {
 	updateCenterCache                                *updateCenterSnapshot
 	updateCenterCheckedAt                            time.Time
 	updateCenterGuestChecked                         bool
-	updateCenterUpstreamChecked                      bool
-	updateCenterAppCheck                             func(context.Context) (appupdate.State, error)
+	updateCenterVMOpen                               func() bool
 	updateCenterGuestCheck                           func(context.Context) (guestUpdateProbeResult, error)
 	agentNativeQueue                                 agentNativeQueue
 	clipboardSelections                              clipboardSelections

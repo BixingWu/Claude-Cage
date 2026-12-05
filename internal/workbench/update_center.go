@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"sync"
 	"time"
 
-	"github.com/Lee-xeo/Claude-Cage/internal/appupdate"
 	"github.com/Lee-xeo/Claude-Cage/internal/cage"
 )
 
@@ -157,19 +155,7 @@ func (s *Server) invalidateUpdateCenter() {
 	s.updateCenterCache = nil
 	s.updateCenterCheckedAt = time.Time{}
 	s.updateCenterGuestChecked = false
-	s.updateCenterUpstreamChecked = false
 	s.updateCenterMu.Unlock()
-}
-
-func (s *Server) probeUpstreamCage(ctx context.Context) (appupdate.State, error) {
-	if s.updateCenterAppCheck != nil {
-		return s.updateCenterAppCheck(ctx)
-	}
-	cfgPath := s.appUpdateConfigPath
-	if cfgPath == "" {
-		cfgPath = s.configPath
-	}
-	return appupdate.Check(ctx, cfgPath)
 }
 
 func (s *Server) probeGuestUpdates(ctx context.Context) (guestUpdateProbeResult, error) {
@@ -191,20 +177,30 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 	force := r.URL.Query().Get("force") == "1"
 
 	s.mu.Lock()
-	guestUpdateRequired := s.guestUpdateRequired
 	networkPaused := s.networkPaused
 	closing := s.closing
 	s.mu.Unlock()
 	vmOpen := !s.clientOnly && s.vmRunning() && !networkPaused && !closing
+	if s.updateCenterVMOpen != nil {
+		vmOpen = s.updateCenterVMOpen() && !networkPaused && !closing
+	}
+
+	if !vmOpen {
+		jsonReply(w, updateCenterSnapshot{
+			CheckedAt: time.Now().Unix(),
+			Items:     []updateCenterItem{},
+		})
+		return
+	}
 
 	s.updateCenterMu.Lock()
 	if !force && s.updateCenterCache != nil {
 		ttl := updateCenterCacheTTL
-		if !s.updateCenterUpstreamChecked || (vmOpen && !s.updateCenterGuestChecked) {
+		if !s.updateCenterGuestChecked {
 			ttl = updateCenterRetryTTL
 		}
 		if time.Since(s.updateCenterCheckedAt) < ttl {
-			cached := s.snapshotWithComponentState(*s.updateCenterCache, guestUpdateRequired)
+			cached := *s.updateCenterCache
 			s.updateCenterMu.Unlock()
 			jsonReply(w, cached)
 			return
@@ -212,43 +208,12 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 	}
 	s.updateCenterMu.Unlock()
 
-	ctx, cancel := context.WithTimeout(r.Context(), 28*time.Second)
-	defer cancel()
-
-	var (
-		wg            sync.WaitGroup
-		upstreamState appupdate.State
-		upstreamErr   error
-		guestRes      guestUpdateProbeResult
-		guestErr      error
-		guestChecked  bool
-	)
-
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		// Allow enough room for appupdate's 12s host-direct timeout plus
-		// fallback through Cage's managed proxy when direct GitHub access hangs.
-		uCtx, uCancel := context.WithTimeout(ctx, 24*time.Second)
-		defer uCancel()
-		upstreamState, upstreamErr = s.probeUpstreamCage(uCtx)
-	}()
-
-	if vmOpen {
-		guestChecked = true
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			gCtx, gCancel := context.WithTimeout(ctx, 16*time.Second)
-			defer gCancel()
-			guestRes, guestErr = s.probeGuestUpdates(gCtx)
-		}()
-	}
-
-	wg.Wait()
+	gCtx, gCancel := context.WithTimeout(r.Context(), 16*time.Second)
+	defer gCancel()
+	guestRes, guestErr := s.probeGuestUpdates(gCtx)
 
 	items := []updateCenterItem{}
-	if guestChecked && guestErr == nil {
+	if guestErr == nil {
 		if guestRes.ClaudeDesktop.Installed && guestRes.ClaudeDesktop.UpdateAvailable {
 			items = append(items, updateCenterItem{
 				ID:      "claude-desktop",
@@ -270,17 +235,6 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-	if upstreamErr == nil && upstreamState.Phase == "available" && upstreamState.LatestVersion != "" {
-		items = append(items, updateCenterItem{
-			ID:      "upstream-cage",
-			Kind:    "upstream-cage",
-			Title:   "Cage",
-			Current: upstreamState.CurrentVersion,
-			Latest:  upstreamState.LatestVersion,
-			Action:  "review",
-			URL:     "https://github.com/Lee-xeo/Claude-Cage/releases/tag/v" + upstreamState.LatestVersion,
-		})
-	}
 
 	base := updateCenterSnapshot{
 		CheckedAt: time.Now().Unix(),
@@ -290,28 +244,10 @@ func (s *Server) updatesAvailable(w http.ResponseWriter, r *http.Request) {
 	s.updateCenterMu.Lock()
 	s.updateCenterCache = &base
 	s.updateCenterCheckedAt = time.Now()
-	s.updateCenterGuestChecked = guestChecked && guestErr == nil
-	s.updateCenterUpstreamChecked = upstreamErr == nil
+	s.updateCenterGuestChecked = guestErr == nil
 	s.updateCenterMu.Unlock()
 
-	jsonReply(w, s.snapshotWithComponentState(base, guestUpdateRequired))
-}
-
-func (s *Server) snapshotWithComponentState(base updateCenterSnapshot, guestUpdateRequired bool) updateCenterSnapshot {
-	out := updateCenterSnapshot{
-		CheckedAt: base.CheckedAt,
-		Items:     make([]updateCenterItem, 0, len(base.Items)+1),
-	}
-	if guestUpdateRequired {
-		out.Items = append(out.Items, updateCenterItem{
-			ID:     "components",
-			Kind:   "components",
-			Title:  "环境组件",
-			Action: "sync",
-		})
-	}
-	out.Items = append(out.Items, base.Items...)
-	return out
+	jsonReply(w, base)
 }
 
 func (s *Server) updateClaudeCode(w http.ResponseWriter, r *http.Request) {

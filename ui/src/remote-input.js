@@ -40,6 +40,8 @@ export function installRemoteInput(
     caretState,
     caretKnown = false,
     caretTimer,
+    keyupCaretTimer,
+    wheelCaretTimer,
     caretWait = caretPollFast,
     lastAction = Date.now(),
     caretPending = false,
@@ -222,6 +224,7 @@ export function installRemoteInput(
     "pointerdown",
     (event) => {
       acted();
+      clearTimeout(keyupCaretTimer);
       flushText();
       caretKnown = false;
       if (webviewComposition()) clickedField = true;
@@ -473,8 +476,13 @@ export function installRemoteInput(
     acted();
     setTimeout(() => void syncCaret(), 50);
   });
-  // Scrolling moves the caret without moving focus.
-  on(container, "wheel", acted, { capture: true, passive: true });
+  // Scrolling moves the caret without moving focus; avoid waking fast F24
+  // probing while scrolling non-editable conversation views.
+  on(container, "wheel", () => {
+    if (!caretState?.available && !nativeOwned) return;
+    clearTimeout(wheelCaretTimer);
+    wheelCaretTimer = setTimeout(() => void syncCaret(), 180);
+  }, { capture: true, passive: true });
   const say = (text) => {
     if (!disposed) onStatus(text);
   };
@@ -674,6 +682,7 @@ export function installRemoteInput(
       if (pendingText && (composing || event.isComposing || event.metaKey || event.ctrlKey ||
           [...(event.key || "")].length !== 1 || event.key.codePointAt(0) <= 127)) flushText();
       if (!focused()) return;
+      clearTimeout(keyupCaretTimer);
       acted();
       if ((event.isTrusted || event.cageNativeInput) && (!copyContext || ["Enter", " ", "Tab"].includes(event.key) ||
           event.ctrlKey || event.metaKey || event.altKey)) prepareCopy();
@@ -855,8 +864,10 @@ export function installRemoteInput(
         (focused() && mode() === "mac" && event.key === "Meta")
       )
         event.stopImmediatePropagation();
-      else if (focused() && !composing && caretRect)
-        setTimeout(() => void syncCaret(), 35);
+      else if (focused() && !composing && caretRect) {
+        clearTimeout(keyupCaretTimer);
+        keyupCaretTimer = setTimeout(() => void syncCaret(), 35);
+      }
     },
     true,
   );
@@ -930,6 +941,8 @@ export function installRemoteInput(
       deactivateNative();
       clearTimeout(copyTimer);
       clearTimeout(caretTimer);
+      clearTimeout(keyupCaretTimer);
+      clearTimeout(wheelCaretTimer);
       release();
       listeners.forEach((remove) => remove());
       transport.setKeyboardTarget(null);

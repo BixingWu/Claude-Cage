@@ -39,23 +39,49 @@ type claudeDesktopState struct {
 	FailureReason     string  `json:"failure_reason,omitempty"`
 }
 
-const claudeDesktopSnapshot = `python3 - <<'CAGE_DESKTOP_STATE'
-import json, re, subprocess
-from pathlib import Path
-def run(*args):
-    return subprocess.run(args, capture_output=True, text=True).stdout.strip()
-package=run('dpkg-query','-W','-f=${Status}\n${Version}','claude-desktop').splitlines()
-installed=bool(package and package[0]=='install ok installed')
-state=run('systemctl','is-active','desktop-session.service')
-result=run('systemctl','show','--property=Result','--value','desktop-session.service') if state=='failed' else ''
-any_running=state=='active'
-if not any_running and Path('/run').is_dir():
-    for folder in Path('/run').glob('desktop-*'):
-        if re.fullmatch(r'desktop-[0-9a-f]{24}', folder.name) and not (folder/'browser-only').is_file() and run('systemctl','is-active',folder.name+'.service')=='active':
-            any_running=True
-            break
-print(json.dumps({'installed':installed,'version':package[1] if installed else '', 'running':state=='active','any_running':any_running,'failed':state=='failed','managed':Path('/run/desktop-session/keyring-ready').exists(),'failure_reason':'oom-kill' if result=='oom-kill' else ''}))
-CAGE_DESKTOP_STATE`
+const claudeDesktopSnapshot = `pkg=$(dpkg-query -W -f='${Status}
+${Version}' claude-desktop 2>/dev/null || true)
+installed=false
+version=""
+case "$pkg" in
+  "install ok installed"*)
+    installed=true
+    version=$(printf '%s\n' "$pkg" | sed -n '2s/["\\]//gp')
+    ;;
+esac
+state=$(systemctl is-active desktop-session.service 2>/dev/null || true)
+running=false
+failed=false
+any_running=false
+reason=""
+if [ "$state" = active ]; then
+  running=true
+  any_running=true
+elif [ "$state" = failed ]; then
+  failed=true
+  if [ "$(systemctl show --property=Result --value desktop-session.service 2>/dev/null || true)" = oom-kill ]; then
+    reason="oom-kill"
+  fi
+fi
+if [ "$any_running" = false ] && [ -d /run ]; then
+  for folder in /run/desktop-[0-9a-f][0-9a-f]*; do
+    [ -d "$folder" ] || continue
+    base=${folder#/run/}
+    case "$base" in
+      desktop-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f])
+        if [ ! -f "$folder/browser-only" ] && [ "$(systemctl is-active "$base.service" 2>/dev/null || true)" = active ]; then
+          any_running=true
+          break
+        fi
+        ;;
+    esac
+  done
+fi
+managed=false
+if [ -e /run/desktop-session/keyring-ready ]; then
+  managed=true
+fi
+printf '{"installed":%s,"version":"%s","running":%s,"any_running":%s,"failed":%s,"managed":%s,"failure_reason":"%s"}\n' "$installed" "$version" "$running" "$any_running" "$failed" "$managed" "$reason"`
 
 func (s *Server) claudeDesktopStatus(w http.ResponseWriter, r *http.Request) {
 	if !s.vmRunning() {
@@ -563,7 +589,7 @@ func (s *Server) claudeDesktopVNC(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) streamDesktopSocket(w http.ResponseWriter, r *http.Request, socket string) {
-	s.streamDesktopCommand(w, r, "exec socat STDIO UNIX-CONNECT:"+socket)
+	s.streamDesktopCommand(w, r, "exec socat -b 262144 STDIO UNIX-CONNECT:"+socket)
 }
 
 func (s *Server) streamDesktopCommand(w http.ResponseWriter, r *http.Request, command string) {

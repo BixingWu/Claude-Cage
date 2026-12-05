@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronUp, ExternalLink, LoaderCircle, RefreshCw, X } from "lucide-react";
-import { api, native, nativeAvailable } from "./api";
+import { ChevronUp, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { api } from "./api";
 import { activeInterfaceLanguage, useTranslation } from "./interface-language.mjs";
 import { localizeBackendMessage } from "./backend-message.mjs";
 import {
   UPDATE_JOB_KINDS,
   filterVisibleUpdateItems,
   formatVersionSpan,
-  readDismissedUpstreamVersion,
   shouldRefreshOnWake,
-  writeDismissedUpstreamVersion,
 } from "./update-center-state.mjs";
 
 const CHECK_INTERVAL_MS = 30 * 60 * 1000;
@@ -33,7 +31,6 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
   const [checking, setChecking] = useState(false);
   const [activeKind, setActiveKind] = useState("");
   const [error, setError] = useState("");
-  const [dismissedUpstream, setDismissedUpstream] = useState(readDismissedUpstreamVersion);
   const lastVmOpenRef = useRef(false);
   const lastUpdateJobRunningRef = useRef(false);
   const lastCheckAtRef = useRef(0);
@@ -52,7 +49,7 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
 
   const refresh = useCallback(
     async (force = false) => {
-      if (!authenticated) return;
+      if (!authenticated || !vmOpen) return;
       lastCheckAtRef.current = Date.now();
       setChecking(true);
       try {
@@ -66,29 +63,29 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
         if (mountedRef.current) setChecking(false);
       }
     },
-    [authenticated],
+    [authenticated, vmOpen],
   );
 
-  // Initial check + re-check when VM transitions to online/open; clear local state if unauthenticated or switched to remote host.
+  // Only check when VM is online/open; clear immediately when VM stops or disconnects.
   useEffect(() => {
-    if (!authenticated) {
+    if (!authenticated || !vmOpen) {
       lastVmOpenRef.current = false;
       lastCheckAtRef.current = 0;
       setItems([]);
       setError("");
       return;
     }
-    const becameOpen = vmOpen && !lastVmOpenRef.current;
-    lastVmOpenRef.current = vmOpen;
-    if (becameOpen || items.length === 0) {
-      void refresh(becameOpen);
+    const becameOpen = !lastVmOpenRef.current;
+    lastVmOpenRef.current = true;
+    if (becameOpen) {
+      void refresh(true);
     }
-  }, [authenticated, vmOpen]);
+  }, [authenticated, vmOpen, refresh]);
 
   // Periodic background refresh while window is visible, plus immediate stale-check
   // when returning from sleep, switching back to the window, or regaining network.
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated || !vmOpen) return;
     const isWindowVisible = () =>
       document.visibilityState !== "hidden" && window.cageWindowVisible !== false;
     const maybeWakeRefresh = () => {
@@ -113,27 +110,19 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
       window.removeEventListener("cage-window-focus", maybeWakeRefresh);
       window.removeEventListener("online", maybeWakeRefresh);
     };
-  }, [authenticated, refresh]);
+  }, [authenticated, vmOpen, refresh]);
 
-  // Re-check automatically when an update job completes.
+  // Re-check automatically when a Claude Desktop or Claude Code update job completes.
   const updateJobRunning = Boolean(job?.running && UPDATE_JOB_KINDS.has(job.kind));
   useEffect(() => {
     const finished = lastUpdateJobRunningRef.current && !updateJobRunning;
     lastUpdateJobRunningRef.current = updateJobRunning;
-    if (finished && authenticated) {
+    if (finished && authenticated && vmOpen) {
       void refresh(true);
     }
-  }, [updateJobRunning, authenticated, refresh]);
+  }, [updateJobRunning, authenticated, vmOpen, refresh]);
 
-  const visibleItems = useMemo(
-    () => filterVisibleUpdateItems(items, dismissedUpstream),
-    [items, dismissedUpstream],
-  );
-
-  const dismissUpstream = useCallback((version) => {
-    writeDismissedUpstreamVersion(version);
-    setDismissedUpstream(version);
-  }, []);
+  const visibleItems = useMemo(() => filterVisibleUpdateItems(items), [items]);
 
   const waitJob = async (initial) => {
     let current = initial;
@@ -148,20 +137,8 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
 
   const runAction = useCallback(
     async (item) => {
-      if (!item) return;
+      if (!item || activeKind || job?.running) return;
       setError("");
-      if (item.kind === "upstream-cage") {
-        if (nativeAvailable()) {
-          await native("appReference", { kind: "releases" }).catch((err) => {
-            if (mountedRef.current) setError(err.message);
-          });
-        } else if (item.url) {
-          window.open(item.url, "_blank", "noopener,noreferrer");
-        }
-        return;
-      }
-
-      if (activeKind || job?.running) return;
 
       if (item.kind === "claude-desktop") {
         const ok = await onConfirmRef.current({
@@ -196,29 +173,6 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
         } finally {
           if (mountedRef.current) setActiveKind("");
         }
-        return;
-      }
-
-      if (item.kind === "components") {
-        const ok = await onConfirmRef.current({
-          title: copy("更新环境组件？", "Sync environment components?", "更新環境元件？"),
-          body: copy(
-            "请先保存浏览器和编辑器中的内容。浏览器和编辑器会短暂重启，项目文件与登录状态保留。",
-            "Save open work in Browser and Editor first. They will briefly restart while projects and sessions are preserved.",
-            "請先儲存瀏覽器和編輯器中的內容。瀏覽器和編輯器會短暫重啟，專案檔案與登入狀態會保留。",
-          ),
-          confirm: copy("更新组件", "Sync now", "更新元件"),
-        });
-        if (!ok) return;
-        setActiveKind("components");
-        try {
-          await waitJob(await api("/environment/update", {}));
-          await refresh(true);
-        } catch (err) {
-          if (mountedRef.current) setError(err.message);
-        } finally {
-          if (mountedRef.current) setActiveKind("");
-        }
       }
     },
     [activeKind, job?.running, refresh],
@@ -237,7 +191,6 @@ export function useUpdateCenter({ authenticated, vmRunning, ready, networkPaused
     clearError: () => setError(""),
     refresh,
     runAction,
-    dismissUpstream,
   };
 }
 
@@ -306,9 +259,7 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
   const busyLabel =
     model.busyKind === "claude-desktop" || model.busyKind === "claude-desktop-update"
       ? copy("正在更新 Claude Desktop…", "Updating Claude Desktop…", "正在更新 Claude Desktop…")
-      : model.busyKind === "claude-code" || model.busyKind === "claude-code-update"
-        ? copy("正在更新 Claude Code…", "Updating Claude Code…", "正在更新 Claude Code…")
-        : copy("正在更新组件…", "Updating components…", "正在更新元件…");
+      : copy("正在更新 Claude Code…", "Updating Claude Code…", "正在更新 Claude Code…");
 
   const summaryLabel = busy
     ? busyLabel
@@ -317,28 +268,6 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
       : count === 1
         ? "1 update available"
         : `${count} updates available`;
-
-  const renderTitle = (item) => {
-    if (item.kind === "upstream-cage") return copy("Cage 上游新版", "Upstream Cage", "Cage 上游新版");
-    if (item.kind === "components") return copy("环境组件", "Environment Components", "環境元件");
-    return item.title;
-  };
-
-  const renderSubtitle = (item) => {
-    if (item.kind === "components") return copy("需要同步运行环境", "Sync required", "需要同步執行環境");
-    const span = formatVersionSpan(item.current, item.latest);
-    if (item.kind === "upstream-cage") {
-      const note = copy("手动合并", "Manual merge", "手動合併");
-      return span ? `${span} · ${note}` : note;
-    }
-    return span;
-  };
-
-  const renderActionLabel = (item) => {
-    if (item.kind === "upstream-cage") return copy("查看", "View", "檢視");
-    if (item.kind === "components") return copy("同步", "Sync", "同步");
-    return copy("更新", "Update", "更新");
-  };
 
   const popover =
     open &&
@@ -383,40 +312,28 @@ export function UpdateCenterNotice({ model, collapsed = false }) {
           {model.visibleItems.map((item) => {
             const itemBusy =
               busy &&
-              (model.busyKind === item.kind ||
-                model.busyKind === `${item.kind}-update` ||
-                (item.kind === "components" && model.busyKind === "environment-update"));
+              (model.busyKind === item.kind || model.busyKind === `${item.kind}-update`);
             return (
               <div className="update-center-row" key={item.id}>
                 <div className="update-center-row-copy">
-                  <span className="update-center-row-title">{renderTitle(item)}</span>
-                  <span className="update-center-row-meta">{renderSubtitle(item)}</span>
+                  <span className="update-center-row-title">{item.title}</span>
+                  <span className="update-center-row-meta">
+                    {formatVersionSpan(item.current, item.latest)}
+                  </span>
                 </div>
                 <div className="update-center-row-actions">
                   <button
                     type="button"
-                    className={`update-center-action ${item.kind === "upstream-cage" ? "secondary" : "primary"}`}
-                    disabled={busy && item.kind !== "upstream-cage"}
+                    className="update-center-action primary"
+                    disabled={busy}
                     onClick={() => {
                       if (item.kind !== "claude-code") setOpen(false);
                       void model.runAction(item);
                     }}
                   >
                     {itemBusy ? <LoaderCircle size={12} className="spin" /> : null}
-                    <span>{renderActionLabel(item)}</span>
-                    {item.kind === "upstream-cage" ? <ExternalLink size={11} aria-hidden="true" /> : null}
+                    <span>{copy("更新", "Update", "更新")}</span>
                   </button>
-                  {item.kind === "upstream-cage" && item.latest && (
-                    <button
-                      type="button"
-                      className="icon-button update-center-dismiss"
-                      aria-label={copy("忽略此版本", "Dismiss this version", "略過此版本")}
-                      title={copy("忽略此版本，下次有更新再提醒", "Dismiss until a newer release", "略過此版本，下次有更新再提醒")}
-                      onClick={() => model.dismissUpstream(item.latest)}
-                    >
-                      <X size={13} />
-                    </button>
-                  )}
                 </div>
               </div>
             );

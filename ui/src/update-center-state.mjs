@@ -1,39 +1,13 @@
-const DISMISSED_UPSTREAM_KEY = "claudecage:dismissed-upstream-version";
-
 export const UPDATE_JOB_KINDS = new Set([
   "claude-desktop-update",
   "claude-code-update",
-  "environment-update",
-  "environment-tools",
 ]);
 
-export function readDismissedUpstreamVersion(storage = globalThis.localStorage) {
-  try {
-    return storage?.getItem(DISMISSED_UPSTREAM_KEY) || "";
-  } catch {
-    return "";
-  }
-}
+const ALLOWED_UPDATE_KINDS = new Set(["claude-desktop", "claude-code"]);
 
-export function writeDismissedUpstreamVersion(version, storage = globalThis.localStorage) {
-  try {
-    if (!storage) return;
-    if (version) storage.setItem(DISMISSED_UPSTREAM_KEY, version);
-    else storage.removeItem(DISMISSED_UPSTREAM_KEY);
-  } catch {
-    // Ignore restricted storage contexts.
-  }
-}
-
-export function filterVisibleUpdateItems(items, dismissedUpstream) {
+export function filterVisibleUpdateItems(items) {
   if (!Array.isArray(items)) return [];
-  return items.filter((item) => {
-    if (!item || !item.id) return false;
-    if (item.kind === "upstream-cage" && dismissedUpstream && item.latest === dismissedUpstream) {
-      return false;
-    }
-    return true;
-  });
+  return items.filter((item) => Boolean(item && item.id && ALLOWED_UPDATE_KINDS.has(item.kind)));
 }
 
 export function formatVersionSpan(current, latest) {

@@ -213,11 +213,18 @@ func allowedURL(u *url.URL, redirect bool) bool {
 	}
 	switch u.Hostname() {
 	case "api.github.com":
-		path := strings.TrimPrefix(u.Path, "/repos/"+repository+"/")
-		if path == u.Path {
+		var path, defaultBranch string
+		switch {
+		case strings.HasPrefix(u.Path, "/repos/"+repository+"/"):
+			path = strings.TrimPrefix(u.Path, "/repos/"+repository+"/")
+			defaultBranch = "main"
+		case strings.HasPrefix(u.Path, "/repos/"+aboutRepository+"/"):
+			path = strings.TrimPrefix(u.Path, "/repos/"+aboutRepository+"/")
+			defaultBranch = aboutBranch
+		default:
 			return false
 		}
-		if path == "releases" || path == "commits/main" {
+		if path == "releases" || path == "commits/"+defaultBranch {
 			return true
 		}
 		if comparison, ok := strings.CutPrefix(path, "compare/"); ok {

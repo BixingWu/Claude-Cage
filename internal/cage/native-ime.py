@@ -108,8 +108,9 @@ IBus.init()
 active = None
 engines = []
 probe_key = 0xffd5  # F24: consumed by this engine to refresh Chromium's caret.
-probe_wait = 0.25  # Longest wait for the probe key before a field counts as unavailable.
+probe_wait = 0.12  # Longest wait for the probe key before a field counts as unavailable.
 probe_fresh_for = 2.0  # Skip redundant F24 probe on begin/insert right after a fresh check.
+status_fresh_for = 0.20  # Coalesce overlapping status polls without re-injecting F24.
 probe_keycode = None
 probe_xdisplay = None
 probe_xtest = None
@@ -469,11 +470,11 @@ class Handler(socketserver.StreamRequestHandler):
                     desktop_probe = (os.environ.get('PHONE_INPUT') == '1' and
                                      mode in ('phone-status', 'phone-text', 'phone-char'))
                     ordinary_probe = mode in ('status', 'begin', 'insert') and engine is not None and engine.purpose not in (8, 9)
-                    # Skip redundant F24 probe on begin/insert when the exact context
-                    # was verified very recently and no focus change happened since.
-                    if (ordinary_probe and mode in ('begin', 'insert') and engine.reachable and
-                            engine.context and value.get('context') == engine.context and
-                            time.monotonic() - engine.probed_at < probe_fresh_for and not engine.probing):
+                    # Skip redundant F24 probe on status/begin/insert when verified very recently.
+                    if (ordinary_probe and engine.reachable and engine.context and not engine.probing and
+                            ((mode == 'status' and time.monotonic() - engine.probed_at < status_fresh_for) or
+                             (mode in ('begin', 'insert') and value.get('context') == engine.context and
+                              time.monotonic() - engine.probed_at < probe_fresh_for))):
                         dispatch()
                         return False
                     if probe_ready and engine is not None and (desktop_probe or ordinary_probe):

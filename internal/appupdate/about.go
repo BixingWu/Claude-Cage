@@ -13,7 +13,12 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-const repositoryAPI = "https://api.github.com/repos/" + repository
+const (
+	aboutRepository    = "BixingWu/Claude-Cage"
+	aboutBranch        = "claude-cage-custom"
+	aboutRepositoryAPI = "https://api.github.com/repos/" + aboutRepository
+	aboutReleasesURL   = aboutRepositoryAPI + "/releases?per_page=100"
+)
 
 // CheckItem keeps independent failures visible without discarding other results.
 type CheckItem struct {
@@ -88,7 +93,7 @@ func checkSource(ctx context.Context, client *http.Client, current string) Check
 	var latest struct {
 		SHA string `json:"sha"`
 	}
-	if err := metadata(ctx, client, repositoryAPI+"/commits/main", &latest); err != nil {
+	if err := metadata(ctx, client, aboutRepositoryAPI+"/commits/"+aboutBranch, &latest); err != nil {
 		return checkFailure(err)
 	}
 	if !validCommit(latest.SHA) {
@@ -107,7 +112,7 @@ func checkSource(ctx context.Context, client *http.Client, current string) Check
 		Ahead  int    `json:"ahead_by"`
 		Behind int    `json:"behind_by"`
 	}
-	if err := metadata(ctx, client, repositoryAPI+"/compare/"+current+"..."+latest.SHA+"?per_page=1", &comparison); err != nil {
+	if err := metadata(ctx, client, aboutRepositoryAPI+"/compare/"+current+"..."+latest.SHA+"?per_page=1", &comparison); err != nil {
 		failure := checkFailure(err)
 		failure.Commit = latest.SHA
 		return failure
@@ -131,7 +136,7 @@ func checkSource(ctx context.Context, client *http.Client, current string) Check
 
 func checkPublishedRelease(ctx context.Context, client *http.Client, current string) CheckItem {
 	var releases []release
-	if err := metadata(ctx, client, releasesURL, &releases); err != nil {
+	if err := metadata(ctx, client, aboutReleasesURL, &releases); err != nil {
 		return checkFailure(err)
 	}
 	item := CheckItem{Status: "missing"}

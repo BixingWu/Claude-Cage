@@ -83,7 +83,7 @@ func (s *Server) streamVNC(w http.ResponseWriter, r *http.Request, reader io.Rea
 	var once sync.Once
 	closeRemote := func() { once.Do(closeTransport) }
 	defer closeRemote()
-	ws, e := s.upgrade(w, r)
+	ws, e := s.upgradeDisplay(w, r)
 	if e != nil {
 		return
 	}
@@ -121,7 +121,7 @@ func (s *Server) streamVNC(w http.ResponseWriter, r *http.Request, reader io.Rea
 	go func() {
 		defer close(done)
 		defer ws.Close()
-		b := make([]byte, 64<<10)
+		b := make([]byte, 256<<10)
 		for {
 			n, e := reader.Read(b)
 			if n > 0 {
@@ -135,6 +135,11 @@ func (s *Server) streamVNC(w http.ResponseWriter, r *http.Request, reader io.Rea
 			}
 		}
 	}()
+	timer := time.NewTimer(time.Hour)
+	if !timer.Stop() {
+		<-timer.C
+	}
+	defer timer.Stop()
 	for {
 		kind, b, e := ws.ReadMessage()
 		if e != nil {
@@ -145,14 +150,24 @@ func (s *Server) streamVNC(w http.ResponseWriter, r *http.Request, reader io.Rea
 				diagnostics.Log("warn", "display-transport", "input byte limit reached")
 				return
 			}
-			// Allow short input bursts to drain. A stalled guest still has a
-			// bounded queue and cannot hide a client disconnect indefinitely.
-			timer := time.NewTimer(3 * time.Second)
+			// Fast non-blocking path avoids timer churn on 120 Hz pointer/wheel streams.
 			select {
 			case input <- b:
-				timer.Stop()
+				continue
+			default:
+			}
+			// Allow short input bursts to drain. A stalled guest still has a
+			// bounded queue and cannot hide a client disconnect indefinitely.
+			timer.Reset(3 * time.Second)
+			select {
+			case input <- b:
+				if !timer.Stop() {
+					select {
+					case <-timer.C:
+					default:
+					}
+				}
 			case <-r.Context().Done():
-				timer.Stop()
 				return
 			case <-timer.C:
 				diagnostics.Log("warn", "display-transport", "input stalled: bounded queue did not drain")

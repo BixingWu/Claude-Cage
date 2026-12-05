@@ -76,40 +76,34 @@ ditto "$bundle" "$stage/ClaudeCage.app"
 ln -s /Applications "$stage/Applications"
 
 cat > "$stage/安装说明 - Read Me.txt" <<EOF
-ClaudeCage · 优化特化版（Optimized Edition — ${tag}）
+ClaudeCage (${tag})
 ================================================================
 
-本安装包为 BixingWu/Claude-Cage 优化特化版（低延迟中文输入、60 Hz 无损 Retina、
-内置 Git/GitHub 安全面板、纯净无推广）。
-
-【中文安装与更新说明】
+【中文安装说明】
 1. 将 ClaudeCage.app 拖入 Applications（应用程序）文件夹。
-2. 由于本版本为社区特化版自签名构建（未经商业 Apple 公证），
-   从浏览器下载后首次打开前请在「终端 (Terminal)」执行以下一行命令解除隔离属性：
+2. 首次打开前请在「终端 (Terminal)」执行以下一行命令解除下载隔离属性：
 
    xattr -dr com.apple.quarantine /Applications/ClaudeCage.app
 
-3. 从「应用程序」打开 ClaudeCage，导入你自己的代理订阅/节点并启动环境即可使用。
-4. 日常更新：Claude Desktop 与 Claude Code 可直接在软件左下角「可用更新」中一键原地更新；
-   客户端本体升级请前往下方特化版 Releases 下载新版覆盖安装，账号、对话与项目均完整保留。
+3. 打开 ClaudeCage，导入你自己的代理配置并启动环境即可使用。
+4. Claude Desktop 与 Claude Code 可直接在软件左下角「可用更新」中一键原地更新；
+   客户端升级请从下方 Releases 下载新版覆盖，账号、对话与项目均完整保留。
 
-系统要求：${chip_zh}，macOS 14 或更新版本。无需预先安装 Go、Node.js 或 Clash。
+系统要求：${chip_zh}，macOS 14 或更新版本。
 
-【English Installation & Update Notes】
+【English Installation Steps】
 1. Drag ClaudeCage.app into Applications.
-2. Clear macOS Gatekeeper quarantine once in Terminal before first launch:
+2. Run once in Terminal before first launch:
 
    xattr -dr com.apple.quarantine /Applications/ClaudeCage.app
 
-3. Launch ClaudeCage from Applications, configure your proxy, and start the workspace.
-4. Daily updates for Claude Desktop & Claude Code work in-place via the sidebar Updates menu.
-   Download future app releases from BixingWu/Claude-Cage Releases to preserve custom optimizations.
+3. Launch ClaudeCage, configure your proxy, and start the workspace.
+4. Update Claude Desktop & Claude Code in place from the sidebar Updates menu.
 
-Requires ${chip} and macOS 14+. Your own proxy and Claude account are required.
+Requires ${chip} and macOS 14+.
 
-Optimized Fork Releases: https://github.com/BixingWu/Claude-Cage/releases
-Source Repository:       https://github.com/BixingWu/Claude-Cage
-Upstream Project:        https://github.com/Lee-xeo/Claude-Cage
+Releases:   https://github.com/BixingWu/Claude-Cage/releases
+Repository: https://github.com/BixingWu/Claude-Cage
 EOF
 
 artifact="ClaudeCage-${tag}-macos-${arch}.dmg"
