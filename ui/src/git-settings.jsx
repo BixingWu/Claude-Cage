@@ -311,9 +311,9 @@ export function GitSettings({ ready, disabled = false }) {
                   <small className="settings-git-device-hint">
                     <span>
                       {copy(
-                        "已在内置浏览器打开 GitHub 授权页，请输入验证码完成确认：",
-                        "GitHub opened in the built-in browser. Enter this code to confirm:",
-                        "已在內建瀏覽器開啟 GitHub 授權頁，請輸入驗證碼完成確認：",
+                        "在内置或本机浏览器打开 github.com/login/device 并输入验证码：",
+                        "Open github.com/login/device in built-in or host browser and enter:",
+                        "在內建或本機瀏覽器開啟 github.com/login/device 並輸入驗證碼：",
                       )}
                     </span>
                     {flow.user_code ? (

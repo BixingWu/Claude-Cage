@@ -4,7 +4,7 @@
 export function applyDisplayQuality(client, { remote = false } = {}) {
   if (!remote) {
     client.lossless = true;
-    client.compressionLevel = 1;
+    client.compressionLevel = 0;
     return;
   }
   client.lossless = false;

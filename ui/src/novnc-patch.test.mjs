@@ -139,15 +139,30 @@ test("Windows Desktop commits to the current field with clipboard sync offline",
   await new Promise(resolve => setImmediate(resolve));
   p.fence("cage-input-1");
   await result;
-  assert.deepEqual(requests.map(value => value.mode), ["status", "begin", "commit"]);
+  assert.deepEqual(requests.map(value => value.mode), ["status", "insert"]);
   assert.equal(requests[1].context, "current-field");
-  assert.equal(requests[2].session, requests[1].session);
-  assert.equal(requests[2].text, "中国");
+  assert.equal(requests[1].text, "中国");
+
+  // Older guest bridges without "insert" fall back seamlessly to begin+commit.
+  requests.length = 0;
+  const legacyDesktop = desktopTextInput(p.rfb, async value => {
+    requests.push(value);
+    if (value.mode === "insert") throw new Error("Invalid input mode");
+    return { available: editable, context: "current-field" };
+  }, committed => committed, () => false);
+  const legacyResult = legacyDesktop.insert("你好", { committed: true });
+  await new Promise(resolve => setImmediate(resolve));
+  p.fence("cage-input-2");
+  await legacyResult;
+  assert.deepEqual(requests.map(value => value.mode), ["status", "insert", "begin", "commit"]);
+  assert.equal(requests[2].context, "current-field");
+  assert.equal(requests[3].session, requests[2].session);
+  assert.equal(requests[3].text, "你好");
 
   editable = false;
   const missing = desktop.insert("中国", { committed: true });
   await new Promise(resolve => setImmediate(resolve));
-  p.fence("cage-input-2");
+  p.fence("cage-input-3");
   await assert.rejects(missing, /失去焦点/);
   assert.equal(p.sent.some(([name]) => name === "extendedClipboardNotify"), false);
 });

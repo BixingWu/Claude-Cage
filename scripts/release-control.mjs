@@ -10,7 +10,7 @@ import { compareVersions, nextVersion, parseVersion, versionFiles } from './rele
 import { prepareReleaseAssets } from './prepare-release-assets.mjs';
 import { isMainModule } from './is-main-module.mjs';
 
-export const versionPaths = ['VERSION', 'package.json', 'ui/package.json', 'ui/package-lock.json', 'www/package.json', 'www/package-lock.json'];
+export const versionPaths = ['VERSION', 'package.json', 'ui/package.json', 'ui/package-lock.json'];
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const shaPattern = /^[0-9a-f]{40}$/;
 const platforms = ['macos', 'macos-intel', 'windows', 'linux'];

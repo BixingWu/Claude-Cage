@@ -13,12 +13,17 @@ socket_path = directory / 'input.sock'
 limit = 32768
 
 
-def request():
+def read_stdin_request():
     data = sys.stdin.buffer.readline(limit + 1)
     if not data:
         raise EOFError
     if len(data) > limit or not data.endswith(b'\n'):
         raise ValueError('Invalid input request')
+    return data
+
+
+def request():
+    data = read_stdin_request()
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(3)
         client.connect(str(socket_path))
@@ -38,18 +43,55 @@ if __name__ == '__main__' and sys.argv[1:] == ['--request']:
     sys.exit(0)
 
 if __name__ == '__main__' and sys.argv[1:] == ['--relay']:
-    # One authorized caller sends consecutive requests, one line each, without
-    # starting a process for every caret poll. Its closed pipe ends the relay.
+    # One authorized caller sends consecutive requests, one line each, over a
+    # persistent Unix socket so keystrokes pay neither process nor connect cost.
+    conn = None
+    reader = None
+
+    def close_conn():
+        global conn, reader
+        if reader is not None:
+            try:
+                reader.close()
+            except OSError:
+                pass
+            reader = None
+        if conn is not None:
+            try:
+                conn.close()
+            except OSError:
+                pass
+            conn = None
+
     while True:
         try:
-            request()
+            data = read_stdin_request()
         except EOFError:
+            close_conn()
             break
-        except OSError:
-            print('{"available":false}', flush=True)
         except ValueError:
-            # The stream has no boundary to resume from.
+            close_conn()
             sys.exit(1)
+        replied = False
+        for _ in range(2):
+            try:
+                if conn is None:
+                    conn = socket.socket(socket.AF_UNIX)
+                    conn.settimeout(3)
+                    conn.connect(str(socket_path))
+                    reader = conn.makefile('rb')
+                conn.sendall(data)
+                result = reader.readline(limit + 1)
+                if not result or len(result) > limit or not result.endswith(b'\n'):
+                    raise OSError('Invalid or closed input response')
+                sys.stdout.buffer.write(result)
+                sys.stdout.buffer.flush()
+                replied = True
+                break
+            except OSError:
+                close_conn()
+        if not replied:
+            print('{"available":false}', flush=True)
     sys.exit(0)
 
 import gi
@@ -66,32 +108,106 @@ IBus.init()
 active = None
 engines = []
 probe_key = 0xffd5  # F24: consumed by this engine to refresh Chromium's caret.
-probe_wait = 0.3  # Longest wait for the probe key before a field counts as unavailable.
+probe_wait = 0.25  # Longest wait for the probe key before a field counts as unavailable.
+probe_fresh_for = 2.0  # Skip redundant F24 probe on begin/insert right after a fresh check.
+probe_keycode = None
+probe_xdisplay = None
+probe_xtest = None
+probe_xpress = None
+probe_xrelease = None
+activity_sock = None
 
 
 def prepare_probe():
     # xdotool temporarily maps an absent keysym and immediately restores it.
     # GTK can then receive NoSymbol on later probes. Reserve one otherwise
     # empty keycode for this private virtual display's lifetime instead.
+    global probe_keycode, probe_xdisplay, probe_xtest, probe_xpress, probe_xrelease
     try:
         mapping = subprocess.check_output(['xmodmap', '-pke'], text=True)
         empty = []
+        chosen = None
         for line in mapping.splitlines():
             match = re.fullmatch(r'keycode\s+(\d+)\s*=\s*(.*)', line)
             if not match:
                 continue
+            code = int(match[1])
             symbols = match[2].split()
             if symbols and symbols[0] == 'F24':
-                return True
-            if int(match[1]) >= 128 and not symbols:
-                empty.append(int(match[1]))
-        if not empty:
-            return False
-        subprocess.run(['xmodmap', '-e', f'keycode {max(empty)} = F24'],
-                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                chosen = code
+                break
+            if code >= 128 and not symbols:
+                empty.append(code)
+        if chosen is None:
+            if not empty:
+                return False
+            chosen = max(empty)
+            subprocess.run(['xmodmap', '-e', f'keycode {chosen} = F24'],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        probe_keycode = chosen
+        try:
+            from Xlib import X, display as xdisplay
+            from Xlib.ext import xtest
+            dpy = xdisplay.Display()
+            if dpy.query_extension('XTEST') is not None:
+                probe_xdisplay = dpy
+                probe_xtest = xtest
+                probe_xpress = X.KeyPress
+                probe_xrelease = X.KeyRelease
+            else:
+                dpy.close()
+        except Exception:
+            probe_xdisplay = None
         return True
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+def send_probe_key():
+    # Called exclusively on the GLib main thread. In-process XTest avoids
+    # forking xdotool (~15ms) on every caret poll or composition start.
+    global probe_xdisplay
+    if probe_xdisplay is not None and probe_keycode is not None:
+        try:
+            probe_xtest.fake_input(probe_xdisplay, probe_xpress, probe_keycode)
+            probe_xtest.fake_input(probe_xdisplay, probe_xrelease, probe_keycode)
+            probe_xdisplay.flush()
+            return
+        except Exception:
+            try:
+                probe_xdisplay.close()
+            except Exception:
+                pass
+            probe_xdisplay = None
+    subprocess.Popen(['xdotool', 'key', '--delay', '0', 'F24'],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def notify_display_activity():
+    # Wake display-governor to 60 Hz during IME preedit/commit, which otherwise
+    # bypasses X11 RawKeyPress events and leaves the display at 30/20 Hz.
+    global activity_sock
+    path = os.environ.get('DISPLAY_ACTIVITY_SOCKET')
+    if not path:
+        return
+    for _ in range(2):
+        try:
+            if activity_sock is None:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.setblocking(False)
+                s.connect(path)
+                activity_sock = s
+            activity_sock.send(b'\x01')
+            return
+        except BlockingIOError:
+            return
+        except OSError:
+            if activity_sock is not None:
+                try:
+                    activity_sock.close()
+                except OSError:
+                    pass
+                activity_sock = None
 
 
 probe_ready = prepare_probe()
@@ -109,7 +225,10 @@ class Engine(IBus.Engine):
         self.purpose = 0
         self.probing = False
         self.probe_seen = False
+        self.probe_timer = 0
+        self.probe_waiters = []
         self.reachable = False
+        self.probed_at = 0.0
         self.updated = 0
 
     def clear(self):
@@ -117,12 +236,25 @@ class Engine(IBus.Engine):
         self.session = ''
         self.sequence = -1
 
+    def cancel_probe(self, reachable=False):
+        if self.probe_timer:
+            GLib.source_remove(self.probe_timer)
+            self.probe_timer = 0
+        self.probing = False
+        self.reachable = reachable
+        if reachable:
+            self.probed_at = time.monotonic()
+        waiters, self.probe_waiters = self.probe_waiters[:], []
+        for waiter in waiters:
+            GLib.idle_add(waiter)
+
     def do_focus_in(self):
         global active
         if active is not self:
             self.context = secrets.token_hex(16)
             self.rect = None
             self.reachable = False
+            self.probed_at = 0.0
             active = self
 
     def do_focus_in_id(self, path, client):
@@ -132,6 +264,7 @@ class Engine(IBus.Engine):
             self.clear()
             self.context = secrets.token_hex(16)
             self.rect = None
+            self.probed_at = 0.0
         self.context_path = str(path)
         self.do_focus_in()
 
@@ -141,10 +274,10 @@ class Engine(IBus.Engine):
         global active
         self.clear()
         self.rect = None
-        self.probing = False
-        self.reachable = False
+        self.probed_at = 0.0
         if active is self:
             active = None
+        self.cancel_probe(False)
 
     def do_focus_out_id(self, path):
         self.do_focus_out()
@@ -153,6 +286,7 @@ class Engine(IBus.Engine):
         self.clear()
         self.context = secrets.token_hex(16)
         self.reachable = False
+        self.probed_at = 0.0
 
     def do_set_cursor_location(self, x, y, width, height):
         self.rect = [x, y, width, height]
@@ -163,7 +297,7 @@ class Engine(IBus.Engine):
     def do_process_key_event(self, keyval, keycode, state):
         if self.probing and keyval == probe_key:
             self.probe_seen = True
-            self.reachable = True
+            self.cancel_probe(self is active)
             return True
         return False
 
@@ -228,11 +362,25 @@ def apply(value):
             return {'available': False}
         if mode == 'phone-char' and (len(text) != 1 or not (' ' <= text <= '~')):
             return {'available': False}
+        notify_display_activity()
         engine.commit_text(IBus.Text.new_from_string(text))
         return {'available': True}
     if mode == 'status':
         if engine is not None and engine.session and value.get('session') == engine.session:
             engine.updated = time.monotonic()
+        return snapshot(engine)
+    if mode == 'insert':
+        if not snapshot(engine)['available']:
+            return {'available': False}
+        if value.get('context') != engine.context:
+            raise ValueError('Input target changed')
+        text = value.get('text', '')
+        if not isinstance(text, str) or len(text.encode('utf-8')) > 8192:
+            raise ValueError('Input text too large')
+        notify_display_activity()
+        engine.clear()
+        if text:
+            engine.commit_text(IBus.Text.new_from_string(text))
         return snapshot(engine)
     session = value.get('session', '')
     sequence = value.get('sequence')
@@ -251,6 +399,7 @@ def apply(value):
     if mode == 'begin':
         if value.get('context') != engine.context:
             raise ValueError('Input target changed')
+        notify_display_activity()
         engine.clear()
         engine.session = session
         engine.sequence = sequence
@@ -266,6 +415,7 @@ def apply(value):
         end = utf16_index(text, value.get('selectionEnd', 0))
         if end < start:
             raise ValueError('Invalid input range')
+        notify_display_activity()
         preedit = IBus.Text.new_from_string(text)
         preedit.append_attribute(IBus.AttrType.UNDERLINE, IBus.AttrUnderline.SINGLE, 0, len(text))
         if end > start:
@@ -275,6 +425,7 @@ def apply(value):
         engine.sequence = sequence
         engine.updated = time.monotonic()
     elif mode == 'commit':
+        notify_display_activity()
         engine.clear()
         if text:
             engine.commit_text(IBus.Text.new_from_string(text))
@@ -285,67 +436,72 @@ def apply(value):
 
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
-        self.connection.settimeout(3)
-        try:
-            line = self.rfile.readline(limit + 1)
-            if len(line) > limit or not line.endswith(b'\n'):
-                raise ValueError('Invalid input request')
-            value = json.loads(line)
-            if not isinstance(value, dict):
-                raise ValueError('Invalid input request')
-            done = threading.Event()
-            result = {}
+        while True:
+            self.connection.settimeout(None)
+            try:
+                line = self.rfile.readline(limit + 1)
+                if not line:
+                    break
+                if len(line) > limit or not line.endswith(b'\n'):
+                    raise ValueError('Invalid input request')
+                value = json.loads(line)
+                if not isinstance(value, dict):
+                    raise ValueError('Invalid input request')
+                done = threading.Event()
+                result = {}
 
-            def dispatch():
-                try:
-                    result.update(apply(value))
-                except UnicodeError:
-                    result.update(error='Invalid input range')
-                except ValueError as error:
-                    # All ValueErrors above contain fixed protocol messages.
-                    # Never include an exception that can contain input text.
-                    result.update(error=str(error))
-                finally:
-                    done.set()
-                return False
+                def dispatch():
+                    try:
+                        result.update(apply(value))
+                    except UnicodeError:
+                        result.update(error='Invalid input range')
+                    except ValueError as error:
+                        # All ValueErrors above contain fixed protocol messages.
+                        # Never include an exception that can contain input text.
+                        result.update(error=str(error))
+                    finally:
+                        done.set()
+                    return False
 
-            def probe():
-                engine = active
-                desktop_probe = (os.environ.get('PHONE_INPUT') == '1' and
-                                 value.get('mode') in ('phone-status', 'phone-text', 'phone-char'))
-                ordinary_probe = value.get('mode') in ('status', 'begin') and engine is not None and engine.purpose not in (8, 9)
-                if probe_ready and engine is not None and (desktop_probe or ordinary_probe):
-                    # Overlapping requests share one probe: a second F24 must
-                    # not reset the answer the first one is waiting for.
-                    if not engine.probing:
-                        engine.probing = True
-                        engine.probe_seen = False
-                        engine.probe_deadline = time.monotonic() + probe_wait
-                        subprocess.Popen(['xdotool', 'key', '--delay', '0', 'F24'],
-                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-                    def finish():
-                        # Answer as soon as the key arrives. A busy guest can
-                        # take longer than a fixed delay to deliver it, which
-                        # reported a focused field as unavailable.
-                        if engine.probing:
-                            if not engine.probe_seen and engine is active and time.monotonic() < engine.probe_deadline:
-                                return True
-                            engine.probing = False
-                            engine.reachable = engine.probe_seen and engine is active
+                def probe():
+                    engine = active
+                    mode = value.get('mode')
+                    desktop_probe = (os.environ.get('PHONE_INPUT') == '1' and
+                                     mode in ('phone-status', 'phone-text', 'phone-char'))
+                    ordinary_probe = mode in ('status', 'begin', 'insert') and engine is not None and engine.purpose not in (8, 9)
+                    # Skip redundant F24 probe on begin/insert when the exact context
+                    # was verified very recently and no focus change happened since.
+                    if (ordinary_probe and mode in ('begin', 'insert') and engine.reachable and
+                            engine.context and value.get('context') == engine.context and
+                            time.monotonic() - engine.probed_at < probe_fresh_for and not engine.probing):
                         dispatch()
                         return False
-                    GLib.timeout_add(15, finish)
-                else:
-                    dispatch()
-                return False
+                    if probe_ready and engine is not None and (desktop_probe or ordinary_probe):
+                        engine.probe_waiters.append(dispatch)
+                        if not engine.probing:
+                            engine.probing = True
+                            engine.probe_seen = False
 
-            GLib.idle_add(probe)
-            if not done.wait(2):
-                result = {'error': 'Input bridge timed out'}
-            self.wfile.write((json.dumps(result, separators=(',', ':')) + '\n').encode())
-        except (OSError, ValueError):
-            pass
+                            def timeout_probe():
+                                engine.probe_timer = 0
+                                if engine.probing:
+                                    engine.cancel_probe(engine.probe_seen and engine is active)
+                                return False
+
+                            engine.probe_timer = GLib.timeout_add(int(probe_wait * 1000), timeout_probe)
+                            send_probe_key()
+                    else:
+                        dispatch()
+                    return False
+
+                GLib.idle_add(probe)
+                if not done.wait(2):
+                    result = {'error': 'Input bridge timed out'}
+                self.connection.settimeout(3)
+                self.wfile.write((json.dumps(result, separators=(',', ':')) + '\n').encode())
+                self.wfile.flush()
+            except (OSError, ValueError):
+                break
 
 
 class Server(socketserver.ThreadingUnixStreamServer):

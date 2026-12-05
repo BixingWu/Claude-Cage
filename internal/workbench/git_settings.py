@@ -134,7 +134,17 @@ try:
                 if m:
                     state["user_code"] = m.group(1)
                     write_state(state)
-            if not sent_enter and ("Press Enter" in buf or state["user_code"]):
+                    try:
+                        subprocess.Popen(
+                            ["/usr/local/bin/xdg-open", state["verification_uri"]],
+                            stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            close_fds=True,
+                        )
+                    except OSError:
+                        pass
+            if not sent_enter and "Press Enter" in buf:
                 try:
                     os.write(master, b"\n")
                     sent_enter = True

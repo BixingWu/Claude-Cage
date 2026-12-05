@@ -276,6 +276,7 @@ cat > "$XDG_RUNTIME_DIR/windows.xml" <<'XML'
 <openbox_config xmlns="http://openbox.org/3.4/rc"><desktops><number>1</number></desktops><applications><application type="normal"><decor>no</decor><maximized>yes</maximized></application></applications></openbox_config>
 XML
 openbox --config-file "$XDG_RUNTIME_DIR/windows.xml" >/dev/null 2>&1 &
+export DISPLAY_ACTIVITY_SOCKET="$XDG_RUNTIME_DIR/display-activity.sock"
 # Pace this instance's display independently of the other Desktop sessions.
 if [ -x /usr/local/libexec/display-governor ]; then
   /usr/local/libexec/display-governor &

@@ -36,14 +36,14 @@ def stop_process(process):
 class PolicyTests(unittest.TestCase):
     def test_rate_follows_time_since_input(self):
         self.assertEqual(governor.target_rate(0), 60)
-        self.assertEqual(governor.target_rate(2.9), 60)
-        self.assertEqual(governor.target_rate(3), 30)
+        self.assertEqual(governor.target_rate(29.9), 60)
+        self.assertEqual(governor.target_rate(30), 30)
         self.assertEqual(governor.target_rate(179), 30)
         self.assertEqual(governor.target_rate(180), 20)
 
     def test_wakes_exactly_at_the_next_change(self):
-        self.assertAlmostEqual(governor.next_change(1), 2)
-        self.assertAlmostEqual(governor.next_change(10), 170)
+        self.assertAlmostEqual(governor.next_change(1), 29)
+        self.assertAlmostEqual(governor.next_change(40), 140)
         self.assertIsNone(governor.next_change(500))
 
     def test_only_its_own_modes_are_governed(self):

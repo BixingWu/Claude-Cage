@@ -188,6 +188,7 @@ while True:
         watched.discard(ev.window.id)
         attempts.pop(ev.window.id, None)
 PYMAX
+export DISPLAY_ACTIVITY_SOCKET="$XDG_RUNTIME_DIR/display-activity.sock"
 # Pace this instance's display independently of the other Desktop sessions.
 if [ -x /usr/local/libexec/display-governor ]; then
   /usr/local/libexec/display-governor &

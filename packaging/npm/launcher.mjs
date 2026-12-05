@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { constants, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
-import { downloadPlan, makePlan, parseArgs } from '../../www/public/agent-bootstrap.mjs';
+import { downloadPlan, makePlan, parseArgs } from './agent-bootstrap.mjs';
 import { compareVersions, parseVersion } from './version.mjs';
 
 const run = promisify(execFile);

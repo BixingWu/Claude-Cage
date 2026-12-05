@@ -316,6 +316,20 @@ export function installRemoteInput(
     insertComposition(targetId, { session, sequence: compositionSequence++, ...value }).then(result => {
       // Wait for the guest to validate the focused field before showing any
       // local text. A cached caret can still describe the previous field.
+      if (composing && session === compositionSession && result?.available && Array.isArray(result.rect) && result.rect[3] > 0) {
+        const canvas = surface?.() || container.querySelector("canvas");
+        const width = result.width || canvas?.width, imageHeight = result.height || canvas?.height;
+        if (canvas && width && imageHeight) {
+          const bounds = canvas.getBoundingClientRect();
+          const height = Math.max(1, result.rect[3] / imageHeight * bounds.height);
+          const x = bounds.left + (result.rect[0] / width) * bounds.width;
+          const y = bounds.top + (result.rect[1] / imageHeight) * bounds.height;
+          target.style.height = `${height}px`;
+          target.style.lineHeight = `${height}px`;
+          position(x, y);
+          updateNative({ x, y, height });
+        }
+      }
       if (value.mode === "begin" && composing && session === compositionSession &&
           result?.available && result.preedit_supported === false && !result.password) {
         previewContext = result.context;
@@ -362,7 +376,7 @@ export function installRemoteInput(
   };
   on(target, "compositionstart", startComposition);
   on(target, "compositionupdate", () => {
-    void syncCaret();
+    if (!compositionSession) void syncCaret();
   });
   const endComposition = (text) => {
     const late = lateSymbolComposition;

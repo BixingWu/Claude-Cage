@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { prepareReleaseAssets } from './prepare-release-assets.mjs';
 import { readPin } from './proxy-core.mjs';
-import { checksumFor } from '../www/scripts/sync-release.mjs';
+import { checksumFor } from '../packaging/npm/agent-bootstrap.mjs';
 
 const version = (await readFile(new URL('../VERSION', import.meta.url), 'utf8')).trim();
 const dependencies = JSON.parse(await readFile(new URL('../packaging/windows/dependencies.json', import.meta.url), 'utf8'));
@@ -81,7 +81,7 @@ test('combines both platforms, deduplicates identical sources and keeps website 
   const sums = await readFile(join(f.output, 'SHA256SUMS'), 'utf8');
   for (const [name, data] of expected) {
     assert.equal(await readFile(join(f.output, name), 'utf8'), data);
-    assert.equal(checksumFor(sums, { name }), digest(data));
+    assert.equal(checksumFor(sums, name), digest(data));
   }
   assert.equal(sums.trimEnd().split('\n').length, expected.size);
 });

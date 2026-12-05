@@ -30,11 +30,6 @@ cage --version
 
 npm 安装终端入口。单独输入 `cage` 可查看帮助。运行 `cage version` 时，入口会查找本机已安装的 Cage。已有兼容版本便直接使用原来的安装和账号；新电脑会下载同版本的官方安装包并校验，Linux 按系统提示授权 APT 安装。macOS 上已有的旧版若提示先在工作台升级，请完成升级后重试。首次下载需要联网。`cage update --check` 只检查版本，尚未安装原生程序时也不会触发安装。之后可用 `cage update` 升级本机应用。进入项目文件夹后运行 `cage claude` 使用默认账号，或用 `cage sarah` 只为这次调用选择名为 `sarah` 的账号。若旧预览版不支持按名选择，请按终端提示升级工作台。Linux 上若需保留系统已有的同名 `cage` 命令，可把 npm 包安装到独立前缀，运行该前缀下的 `bin/claude-cage`。[终端使用示例](workbench.md#在本机终端使用-claude-code)
 
-<figure class="guide-shot">
-  <a href="../../www/public/docs/screenshots/account-setup.jpg" target="_blank" rel="noopener" aria-label="查看原图：首次创建 Cage 账户"><img src="../../www/public/docs/screenshots/account-setup.jpg" alt="首次创建 Cage 账户" width="2560" height="1764" loading="lazy" decoding="async" /></a>
-  <figcaption>首次创建 Cage 账户。截图版本：0.1.6-alpha-preview（开发构建） · macOS 原生应用 · 2026-11-07。<a href="../../www/public/docs/screenshots/account-setup.jpg" target="_blank" rel="noopener">查看原图（2560 × 1764） ↗</a></figcaption>
-</figure>
-
 ## 创建 Cage 账户
 
 首次使用需要先创建用户名和密码，密码至少 8 个字符。这个账户用于解锁当前 Cage，Claude 订阅需要另外在环境里登录。注册后请保存恢复密钥，忘记密码时可在登录页使用它重置；保存与补设步骤见[账户恢复](settings.md#保存恢复密钥)。
@@ -80,11 +75,6 @@ Claude Code 和 Claude Desktop 在实际下载安装时查询官方最新版本�
 下载中断时查看错误，修复网络或磁盘空间后点“继续安装”。已有连续进度和已保存的分段会用于续传；即使剩余不足 8 MiB，也会继续复用分段。摘要不符或服务器不支持续传时，从头下载该文件。Claude Desktop 的官方最新安装包没有预先固定的摘要，中断后可能需要重新下载整个安装包。不要通过清空 `.claude-cage` 或重建账户解决安装失败。
 
 下载时显示已接收字节、可取得的总量与采样速度；校验单独显示处理进度。工具安装没有可测总量时显示阶段。继续安装沿用原安装记录和已创建磁盘。
-
-<figure class="guide-shot">
-  <a href="../../www/public/docs/screenshots/windows-native-download.png" target="_blank" rel="noopener" aria-label="查看原图：Windows 原生应用首次下载镜像的进度"><img src="../../www/public/docs/screenshots/windows-native-download.png" alt="Windows 原生应用首次下载镜像的进度" width="750" height="320" loading="lazy" decoding="async" /></a>
-  <figcaption>Windows 原生应用首次下载镜像的进度。截图版本：0.1.5-alpha.2（测试构建） · Windows 11 x64 原生应用 · 2026-11-06。<a href="../../www/public/docs/screenshots/windows-native-download.png" target="_blank" rel="noopener">查看原图（750 × 320） ↗</a></figcaption>
-</figure>
 
 ## 完成第一项工作
 

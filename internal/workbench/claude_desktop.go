@@ -403,19 +403,26 @@ printf '%s\n' "$password"
 if test -f /run/desktop-session/base-display-scale; then cat /run/desktop-session/base-display-scale
 elif test -f /run/desktop-session/display-scale; then cat /run/desktop-session/display-scale
 else echo; fi
-if test -f /run/desktop-session/xsettings.pid; then echo dynamic; fi`)
+if test -f /run/desktop-session/xsettings.pid; then echo dynamic; else echo; fi
+if test -S "$HOME/.cache/input-method/input.sock"; then echo input; fi`)
 	password, scale, _ := strings.Cut(strings.TrimSpace(string(b)), "\n")
 	if err != nil || len(password) != 8 {
 		http.Error(w, "Claude Desktop 尚未启动", 409)
 		return
 	}
 	// With a settings manager the viewer chooses the density of its own screen.
-	scale, dynamic, _ := strings.Cut(scale, "\n")
+	scale, rest, _ := strings.Cut(scale, "\n")
+	dynamic, nativeInput, _ := strings.Cut(rest, "\n")
 	density := 2.0
 	if scale == "1.5" {
 		density = 1.5
 	}
-	jsonReply(w, map[string]any{"password": password, "display_scale": density, "dynamic_scale": dynamic == "dynamic"})
+	jsonReply(w, map[string]any{
+		"password":      password,
+		"display_scale": density,
+		"dynamic_scale": dynamic == "dynamic",
+		"native_input":  strings.TrimSpace(nativeInput) == "input",
+	})
 }
 
 // The zero value is a viewer that leaves the display's density alone.
@@ -531,6 +538,14 @@ fi
   printf '%s\n' "$scale" > ` + run + `/display-scale
 fi
 ` + modes
+}
+
+func (s *Server) claudeDesktopInput(w http.ResponseWriter, r *http.Request) {
+	if !s.vmRunning() {
+		http.Error(w, "环境尚未启动", 409)
+		return
+	}
+	s.streamDesktopCommand(w, r, "exec /usr/local/libexec/native-input --relay")
 }
 
 func (s *Server) claudeDesktopVNC(w http.ResponseWriter, r *http.Request) {

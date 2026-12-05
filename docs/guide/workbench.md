@@ -13,10 +13,6 @@ keywords: 项目 Claude Code 主机终端 CLI cage start cage login cage up cage
 
 第一个文件夹是默认工作目录。新建终端与 Claude 会话从默认文件夹启动，Claude 同时获得其余绑定文件夹的读写权限。不同文件夹的 Git 仓库仍分别管理，修改和删除会直接影响本机原文件，请使用版本控制或备份。项目内的 `.git` 可读写，可直接在 Cage 中暂存、提交和切换分支。
 
-<figure class="doc-screenshot">
-  <img src="../../www/public/docs/screenshots/project-appearance.jpg" alt="项目外观对话框中选中了蓝色和代码图标" width="372" height="367" loading="lazy">
-</figure>
-
 在项目选择窗口选中项目，点击“编辑名称与文件夹…”可重命名、添加或解绑文件夹。默认文件夹用于关联已有会话历史，需保留。修改绑定后，新建或重新打开 Claude 会话生效；解绑前请保存文件，关闭整个项目的终端、运行中会话和编辑器。文件夹解绑只解除共享，原文件与历史保留。
 
 环境默认缓存项目文件的名称与属性，减少每次读取都要与本机往返的开销。代价是你在本机上直接修改、删除或追加的文件，环境最多 20 秒后才看到；环境内所做的改动始终立即可见。刚在本机改过文件、需要环境马上看到时，点击“项目”旁加号左边的“刷新项目文件”。正被某个程序打开着的文件仍要等缓存到期。经常在本机和环境里同时编辑同一批文件时，可以在“设置 → 通用”关闭“项目文件缓存”，下次启动环境后每次读取都直接访问本机。
@@ -152,11 +148,6 @@ cage run --tty claude # Claude 从这里开始工作
 - `--workdir 目录` 明确指定环境中的绝对路径，优先于当前目录，不检查共享，例如 `cage run --workdir /tmp ls`。目录不存在时命令不运行。不能与 `--here` 同时使用。
 
 在对应项目目录中运行需要 Cage 已打开且环境就绪：项目共享由运行中的 Cage 维持。共享对环境中的所有程序生效，和在界面中添加项目相同。
-
-<figure class="guide-shot">
-  <a href="../../www/public/docs/screenshots/first-start.jpg" target="_blank" rel="noopener"><img src="../../www/public/docs/screenshots/first-start.jpg" alt="工作台侧栏、默认项目与终端入口（环境未启动）" width="2560" height="1764" loading="lazy" decoding="async" /></a>
-  <figcaption>工作台侧栏、默认项目与终端入口（环境未启动）。截图版本：0.1.6-alpha-preview（开发构建） · macOS 原生应用 · 2026-11-07。<a href="../../www/public/docs/screenshots/first-start.jpg" target="_blank" rel="noopener">查看原图（2560 × 1764） ↗</a></figcaption>
-</figure>
 
 ## Git 提交与 GitHub 登录
 

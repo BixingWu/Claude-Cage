@@ -17,21 +17,11 @@ keywords: 多账号 账号池 登录 加入调度 自动分配 接续 切换 分
 
 官方客户端启动时会筛除管理用环境变量，状态栏、登录回调和手机渠道只接收运行所需的信息。账户、凭据、历史和项目保留原位；配置和辅助程序通过临时引用访问。客户端仍拥有正常的终端和项目访问能力，这些处理无法保证供应商不能识别运行环境。
 
-<figure class="guide-shot">
-  <a href="../../www/public/docs/screenshots/claude-accounts.jpg" target="_blank" rel="noopener" aria-label="查看原图：Claude 账号面板：环境未启动、尚未登记账号"><img src="../../www/public/docs/screenshots/claude-accounts.jpg" alt="Claude 账号面板：环境未启动、尚未登记账号" width="2560" height="1764" loading="lazy" decoding="async" /></a>
-  <figcaption>Claude 账号面板：环境未启动、尚未登记账号。截图版本：0.1.6-alpha-preview（开发构建） · macOS 原生应用 · 2026-11-07。<a href="../../www/public/docs/screenshots/claude-accounts.jpg" target="_blank" rel="noopener">查看原图（2560 × 1764） ↗</a></figcaption>
-</figure>
-
 Cage 可以直接从 Desktop 识别登录。
 
 ## 在账号浏览器中先核验出口
 
 在运行 Debian 虚拟机的工作台，打开“Claude 账号管理 → 添加账号 → 先在浏览器核验出口”。填写配置名称，选择账号出口，再点“创建并打开浏览器”。此时账号仍待绑定。已有独立账号也可以从账号卡片启用浏览器。
-
-<figure class="guide-shot">
-  <a href="../../www/public/docs/screenshots/account-browser-egress.png" target="_blank" rel="noopener"><img src="../../www/public/docs/screenshots/account-browser-egress.png" alt="添加名为研发浏览器的账号配置，并选择测试节点" width="1008" height="818" loading="lazy" decoding="async" /></a>
-  <figcaption>添加账号浏览器并选择出口。示例使用合成配置和测试节点。</figcaption>
-</figure>
 
 窗口顶部显示配置名称和账号出口。用 Chromium 地址栏访问你选择的 IP 检测站，或点“查询出口 IP”在本窗口打开 IP.SB。点击后，IP.SB 会看到此浏览器的公网出口。页面显示的是网站实际看到的 IP，节点名称只表示已选配置。
 

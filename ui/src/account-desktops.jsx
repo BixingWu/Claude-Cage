@@ -20,7 +20,7 @@ import { BrowserUploads } from "./browser-uploads";
 import { ProjectDialog } from "./project-dialog";
 import { sendFiles } from "./file-transfer";
 import { shareClipboard } from "./shared-clipboard.mjs";
-import { commitDesktopText } from "./desktop-text-input.mjs";
+import { coalescedComposition, commitDesktopText } from "./desktop-text-input.mjs";
 import { desktopInputChannel } from "./desktop-input-channel.mjs";
 import { installRemoteInput } from "./remote-input";
 import { guestKeys } from "./guest-keys.mjs";
@@ -839,7 +839,7 @@ export function DesktopPane({
               },
               caretRect: native_input ? (session) => request({ mode: "status", session }) : undefined,
               insertComposition: native_input
-                ? (_id, value) => client.cageRunInput(async () => {
+                ? coalescedComposition(client, async (_id, value) => {
                     const result = await request(value);
                     if (value.mode !== "cancel" && !result.available) {
                       throw new Error("输入位置已失去焦点，请重新点击输入框");

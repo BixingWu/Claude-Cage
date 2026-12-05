@@ -25,7 +25,7 @@ test("applyDisplayQuality enables lossless Tight mode locally and preserves WAN 
   const local = {};
   applyDisplayQuality(local, { remote: false });
   assert.equal(local.lossless, true);
-  assert.equal(local.compressionLevel, 1);
+  assert.equal(local.compressionLevel, 0);
 
   const remote = {};
   applyDisplayQuality(remote, { remote: true });
@@ -42,7 +42,7 @@ test("RFB._sendEncodings omits lossy JPEG and QualityLevel pseudo-encoding when 
     const rfb = Object.create(RFB.prototype);
     rfb._fbDepth = 24;
     rfb._qualityLevel = 8;
-    rfb._compressionLevel = 1;
+    rfb._compressionLevel = 0;
     rfb._lossless = true;
     rfb._sock = {};
     rfb._cageBrowserDisplay = false;
@@ -52,7 +52,7 @@ test("RFB._sendEncodings omits lossy JPEG and QualityLevel pseudo-encoding when 
     assert.ok(localEncs.includes(encodings.encodingTight));
     assert.ok(localEncs.includes(encodings.encodingTightPNG));
     assert.ok(localEncs.includes(encodings.encodingCopyRect));
-    assert.ok(localEncs.includes(encodings.pseudoEncodingCompressLevel0 + 1));
+    assert.ok(localEncs.includes(encodings.pseudoEncodingCompressLevel0));
     assert.ok(!localEncs.includes(encodings.encodingJPEG));
     assert.ok(!localEncs.includes(encodings.encodingH264));
     for (let q = 0; q <= 9; q++) {

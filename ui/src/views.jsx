@@ -22,7 +22,8 @@ import { terminalClipboardText } from "./terminal-clipboard.mjs";
 import { openTerminalStream } from "./terminal-stream.mjs";
 import { sendFiles, shellFilePaths } from "./file-transfer";
 import { installRemoteInput } from "./remote-input";
-import { desktopTextInput } from "./desktop-text-input.mjs";
+import { coalescedComposition, desktopTextInput } from "./desktop-text-input.mjs";
+import { desktopInputChannel } from "./desktop-input-channel.mjs";
 import { useWindowVisibility } from "./window-visibility";
 import { applyDisplayQuality, followDisplaySize } from "./remote-display.mjs";
 import { guestKeys } from "./guest-keys.mjs";
@@ -83,6 +84,7 @@ export const RemoteView = forwardRef(function RemoteView(
     if (!container) return;
     let disposed = false,
       client,
+      channel,
       sizing,
       keys,
       reconnectTimer;
@@ -99,7 +101,7 @@ export const RemoteView = forwardRef(function RemoteView(
     };
     const desktopPrefix = desktop ? "/claude-desktop" : "";
     api(`${desktopPrefix}/vnc-credentials`)
-      .then(({ password, display_scale, dynamic_scale, pixel_wheel }) => {
+      .then(({ password, display_scale, dynamic_scale, pixel_wheel, native_input }) => {
         if (disposed) return;
         client = new RFB(
           container,
@@ -133,8 +135,29 @@ export const RemoteView = forwardRef(function RemoteView(
             onSuccess: () => setSizeError(false),
           });
           displayResize.current = sizing;
+          channel?.dispose();
+          let useSocket = Boolean(desktop && native_input);
+          const connection = useSocket
+            ? desktopInputChannel(() => new WebSocket(runtimeSocketURL("/claude-desktop/input")))
+            : null;
+          channel = connection;
+          const desktopRequest = async (value) => {
+            if (useSocket && connection) {
+              try {
+                return await connection.request(value);
+              } catch (err) {
+                if (value.mode === "status") {
+                  useSocket = false;
+                  connection.dispose();
+                } else {
+                  throw err;
+                }
+              }
+            }
+            return api("/input", { target: "desktop", id: "desktop", ...value });
+          };
           const desktopText = desktop && desktopTextInput(
-            client, value => api("/input", { target: "desktop", id: "desktop", ...value }),
+            client, desktopRequest,
             committed => !disposed && (committed || current.current.visible),
             () => window.cageSharedClipboardActive,
           );
@@ -196,11 +219,13 @@ export const RemoteView = forwardRef(function RemoteView(
                 return api("/browser/insert-text", { id, text });
               });
             },
-            insertComposition: (id, value) => client.cageRunInput(async () => {
+            insertComposition: coalescedComposition(client, async (id, value) => {
               if (value.mode !== "cancel" && (disposed || !current.current.visible ||
                   (desktop ? "desktop" : current.current.tabId) !== id))
                 throw new Error("输入位置已切换，请重新输入");
-              const result = await api("/input", { target: desktop ? "desktop" : "browser", id, ...value });
+              const result = desktop
+                ? await desktopRequest(value)
+                : await api("/input", { target: "browser", id, ...value });
               if (value.mode !== "cancel" && !result.available)
                 throw new Error("输入位置已失去焦点，请重新输入");
               return result;
@@ -222,6 +247,8 @@ export const RemoteView = forwardRef(function RemoteView(
         });
         client.addEventListener("disconnect", () => {
           keys?.stop();
+          channel?.dispose();
+          channel = null;
           if (disposed) return;
           input.current?.dispose();
           input.current = null;
@@ -243,6 +270,8 @@ export const RemoteView = forwardRef(function RemoteView(
       clearTimeout(reconnectTimer);
       input.current?.dispose();
       input.current = null;
+      channel?.dispose();
+      channel = null;
       keys?.stop();
       client?.disconnect();
       rfb.current = null;

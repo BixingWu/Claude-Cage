@@ -17,7 +17,7 @@ import time
 ACTIVE_RATE = 60
 PASSIVE_RATE = 30
 IDLE_RATE = 20
-ACTIVE_HOLD = 3.0
+ACTIVE_HOLD = 30.0
 IDLE_AFTER = 180.0
 # Size owners name their modes mode-<w>x<h> and phone-<w>x<h> (legacy cage-*), and remove
 # only those. This prefix keeps the two sets of modes apart.

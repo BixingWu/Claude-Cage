@@ -32,7 +32,7 @@ test("build verification rejects corrupted or missing frontend resources", async
 });
 
 test("npm scripts invoke local CLIs via node rather than Windows .cmd shims (#651)", async () => {
-  for (const workspace of ["ui", "www"]) {
+  for (const workspace of ["ui"]) {
     const manifest = JSON.parse(await readFile(join(repoRoot, workspace, "package.json"), "utf8"));
     const lock = JSON.parse(await readFile(join(repoRoot, workspace, "package-lock.json"), "utf8"));
     const localBins = new Map();

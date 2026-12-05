@@ -51,8 +51,7 @@ test('npm handles read-only commands and forwards private arguments only to nati
   const root = fileURLToPath(new URL('..', import.meta.url));
   const moduleDir = join(dir, 'packaging/npm');
   await cp(join(root, 'packaging/npm'), moduleDir, { recursive: true });
-  for (const name of ['www/public', 'home', 'temp']) await mkdir(join(dir, name), { recursive: true });
-  await cp(join(root, 'www/public/agent-bootstrap.mjs'), join(dir, 'www/public/agent-bootstrap.mjs'));
+  for (const name of ['home', 'temp']) await mkdir(join(dir, name), { recursive: true });
   await writeFile(join(dir, 'package.json'), JSON.stringify({ version: '0.3.0' }));
   const platform = { darwin: 'macos', linux: 'linux', win32: 'windows' }[process.platform];
   await writeFile(join(moduleDir, platform + '.mjs'), `
@@ -219,7 +218,7 @@ test('npm tarball contains both aliases, all platform adapters and no installati
   assert.equal(pkg.bin.cage, pkg.bin['claude-cage']);
   assert.deepEqual(Object.keys(pkg.dependencies || {}), []);
   assert.deepEqual(Object.keys(pkg.scripts || {}), []);
-  for (const name of [pkg.bin.cage, 'packaging/npm/linux.mjs', 'packaging/npm/macos.mjs', 'packaging/npm/windows.mjs', 'www/public/agent-bootstrap.mjs']) {
+  for (const name of [pkg.bin.cage, 'packaging/npm/linux.mjs', 'packaging/npm/macos.mjs', 'packaging/npm/windows.mjs', 'packaging/npm/agent-bootstrap.mjs']) {
     assert.ok(pkg.files.includes(name)); await readFile(join(root, name));
   }
 });

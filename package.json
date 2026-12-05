@@ -3,8 +3,8 @@
   "version": "0.2.5",
   "description": "Install Cage and run its isolated Claude Code from your terminal",
   "license": "MIT",
-  "repository": "github:Lee-xeo/Claude-Cage",
-  "homepage": "https://claude-cage.com/",
+  "repository": "github:BixingWu/Claude-Cage",
+  "homepage": "https://github.com/BixingWu/Claude-Cage",
   "engines": {
     "node": ">=20"
   },
@@ -20,6 +20,6 @@
     "packaging/npm/macos.mjs",
     "packaging/npm/windows.mjs",
     "packaging/npm/README.md",
-    "www/public/agent-bootstrap.mjs"
+    "packaging/npm/agent-bootstrap.mjs"
   ]
 }

@@ -50,6 +50,7 @@ for _ in $(seq 1 100); do
 done
 xdpyinfo -display "$DISPLAY" >/dev/null
 openbox --config-file /etc/workbench/desktop-openbox.xml &
+export DISPLAY_ACTIVITY_SOCKET="$XDG_RUNTIME_DIR/display-activity.sock"
 # Lower the refresh rate of unattended animation. Optional on older guests.
 if [ -x /usr/local/libexec/display-governor ]; then
   /usr/local/libexec/display-governor &
