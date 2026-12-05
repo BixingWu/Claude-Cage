@@ -323,8 +323,6 @@ jobs:
           {
             echo "# ClaudeCage ${RELEASE_TAG}"
             echo
-            echo "基于上游 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) \`v${CAGE_VERSION}\` 定制的个人增强发行版（Community Fork Build）。"
-            echo
             echo "## 平台下载 / Downloads"
             echo
             echo "| 平台 / Platform | 安装包 / Installer |"
@@ -334,27 +332,24 @@ jobs:
             [[ -f "$win_exe" ]] && echo "| **Windows 10 22H2 / 11 (x64)** | [\`${win_exe}\`](https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${win_exe}) |"
             [[ -f "$linux_deb" ]] && echo "| **Linux (Ubuntu 22.04/24.04, Debian 12 amd64)** | [\`${linux_deb}\`](https://github.com/${REPO}/releases/download/${RELEASE_TAG}/${linux_deb}) |"
             echo
-            echo "## 相比上游 v${CAGE_VERSION} 的主要增强"
+            echo "## 本版更新摘要"
             echo
-            echo "- **统一 Claude 陶土橙视觉体系**：默认采用 Claude 暖炭黑 + 陶土橙（\`#D97757\` / \`#C6613F\`）配色、像素风 Clawd 应用图标，保留运行状态语义绿（\`#4EAD7B\`）。"
-            echo "- **侧栏更新中心**：自动隐藏、有更新时在左下角浮现，支持一键更新 VM 内的 **Claude Desktop**、**Claude Code CLI** 与环境组件，并可查看/忽略上游 Cage 新版本。"
-            echo "- **单色 16px 侧栏微图标与防误触三点菜单**：Chrome / Clawd / Tailscale 单色图标统一对齐；Claude Desktop 实例行与项目会话行的悬停操作收敛为最右侧 \`...\` 菜单，防止切换时误触关闭或删除。"
-            echo "- **可定制侧栏导航与清爽标题栏**：可在「设置 → 外观」中开关 SSH Host（默认隐藏）、Browser、Plugins、Tailscale；隐藏 macOS 左上角红绿灯旁冗余窗口标题文字。"
-            echo "- **完整英文界面 + 高清无损 VNC 显示**：支持 \`en\` 英文界面语言，优化 HiDPI 偶数分辨率、无损本地 VNC、鼠标光标缩放与客机字体渲染。"
+            echo "- **输入与渲染深度优化**：主桌面 WebSocket 直连输入、进程内 XTest 零延迟探测、拼音预编辑帧合并、60 Hz 活动唤醒、256 KB VNC 大块传输与顺滑触控板滚动。"
+            echo "- **内置 Git & GitHub 面板**：支持免私钥 GitHub CLI 设备流登录、SSH 转 HTTPS 透明重写以及 \`main\` 分支与防强推保护。"
+            echo "- **纯净左下角更新中心**：仅展示虚拟机内 **Claude Desktop** 与 **Claude Code** 的一键原地更新，完整保留账号与会话。"
+            echo "- **简洁双语界面**：统一 Claude 陶土橙配色与像素 Clawd 图标，精简为简体中文 / English 双语。"
             echo
-            echo "## 安装说明（社区未公证构建必看）"
+            echo "## 安装说明"
             echo
             echo "### macOS"
             echo "1. 打开 \`.dmg\`，将 **ClaudeCage.app** 拖入 **Applications（应用程序）**。"
-            echo "2. 因社区 Fork 构建未购买商业 Apple Developer ID 签名与公证，首次打开前请在终端执行一行命令解除下载隔离属性："
+            echo "2. 首次打开前请在终端执行一次以下命令解除下载隔离属性："
             echo '```bash'
             echo 'xattr -dr com.apple.quarantine /Applications/ClaudeCage.app'
             echo '```'
-            echo "3. 之后直接从「应用程序」启动即可。"
             echo
             echo "### Windows (x64)"
-            echo "1. 下载并运行 \`${win_exe}\`。"
-            echo "2. 若 Windows Defender SmartScreen 弹出未签名提示，点击 **更多信息 (More info)** → **仍要运行 (Run anyway)**。"
+            echo "- 运行 \`${win_exe}\`（若出现 SmartScreen 提示，点击 **更多信息 → 仍要运行**）。"
             echo
             echo "### Linux (Ubuntu / Debian amd64)"
             echo '```bash'
@@ -363,7 +358,7 @@ jobs:
             echo
             echo "---"
             echo
-            echo "> **说明**：本发行版已关闭上游自动覆盖更新，以防误覆盖定制版本。校验文件 \`SHA256SUMS\` 与随附的开源代理/虚拟化组件对应源码包（\`mihomo\` / \`qemu\`）一并附在下方 Assets 中。上游项目版权与架构归 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) 所有。"
+            echo "> 校验文件 \`SHA256SUMS\` 与随附开源组件源码包（\`mihomo\` / \`qemu\`）见下方 Assets。基于 [Lee-xeo/Claude-Cage](https://github.com/Lee-xeo/Claude-Cage) \`v${CAGE_VERSION}\` 构建。"
           } > "$notes"
 
           if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
