@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -44,6 +45,9 @@ func TestGitSettingsHTTPValidationAndOfflineFallback(t *testing.T) {
 }
 
 func TestGitSettingsPythonConfigAndPushGuardrail(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("guest git_settings.py executes inside the Linux VM with POSIX shell hooks")
+	}
 	pythonBin, err := exec.LookPath("python3")
 	if err != nil {
 		t.Skip("python3 not installed")
