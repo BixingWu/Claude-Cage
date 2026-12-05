@@ -1,7 +1,7 @@
 {
   "name": "claude-cage",
   "version": "0.2.5",
-  "description": "Install Cage and run its isolated Claude Code from your terminal",
+  "description": "ClaudeCage Optimized Edition — low-latency isolated VM workbench for Claude Desktop & Claude Code",
   "license": "MIT",
   "repository": "github:BixingWu/Claude-Cage",
   "homepage": "https://github.com/BixingWu/Claude-Cage",
