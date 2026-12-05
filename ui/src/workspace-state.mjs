@@ -149,9 +149,26 @@ export function projectName(path, groups = [], fallback = "新项目") {
   return folderName(path) || fallback;
 }
 
+export function isPlainShellTerminal(tab) {
+  return Boolean(
+    tab &&
+      tab.kind === "terminal" &&
+      !tab.historySession &&
+      tab.terminalKind !== "claude" &&
+      tab.terminalKind !== "claude-login" &&
+      !tab.cli_session_id &&
+      !tab.claude_account_id,
+  );
+}
+
 export function tabName(tab, saved, project, localize = value => value) {
+  const numberedTerminal =
+    tab.kind === "terminal" && typeof tab.title === "string"
+      ? /^终端 (\d+)$/.exec(tab.title)
+      : null;
   const title = tab.terminalKind === "claude-login" && tab.title === "Claude 账号登录"
-    ? localize("Claude 账号登录") : tab.title;
+    ? localize("Claude 账号登录")
+    : numberedTerminal ? `${localize("终端")} ${numberedTerminal[1]}` : tab.title;
   const name = saved[tab.id]?.title || (tab.kind === "editor"
     ? `${localize("文件")} · ${tab.workspace ? localize(projectName(tab.workspace)) : project}`
     : title) || localize("新标签页");

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   isClientProjectPath,
+  isPlainShellTerminal,
   mergeBrowserTabs,
   mergeTabs,
   orderedProjects,
@@ -23,6 +24,13 @@ test("tabName translates the default Claude sign-in title and preserves custom t
   assert.equal(tabName(tab, {}, "", localize), "Вход в Claude");
   assert.equal(tabName(tab, { [tab.id]: { title: "Мой вход" } }, "", localize), "Мой вход");
   assert.equal(tabName({ ...tab, kind: "web", terminalKind: undefined }, {}, "", localize), title);
+  const shellTab = { id: "terminal:1", kind: "terminal", terminalKind: "shell", title: "终端 1" };
+  assert.equal(tabName(shellTab, {}, "", (k) => k === "终端" ? "Terminal" : k), "Terminal 1");
+  assert.equal(tabName(shellTab, { [shellTab.id]: { title: "HKU SSH" } }, "", (k) => k === "终端" ? "Terminal" : k), "HKU SSH");
+  assert.equal(isPlainShellTerminal(shellTab), true);
+  assert.equal(isPlainShellTerminal({ ...shellTab, terminalKind: "claude" }), false);
+  assert.equal(isPlainShellTerminal({ ...shellTab, cli_session_id: "abc" }), false);
+  assert.equal(isPlainShellTerminal({ ...shellTab, historySession: {} }), false);
 });
 
 test("project appearance keeps each project independent, rejects unknown values and resets to default", () => {

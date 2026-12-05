@@ -1892,6 +1892,34 @@ svg {
 .sidebar-claude-shortcut {
   margin-right: 4px;
 }
+.sidebar-terminal-group {
+  display: grid;
+  gap: 2px;
+}
+.sidebar-terminal-new {
+  margin-right: 4px;
+  color: var(--muted);
+  opacity: 0.55;
+  transition: opacity var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+.sidebar-terminal-row:is(:hover, :focus-within) .sidebar-terminal-new:not(:disabled) {
+  opacity: 1;
+}
+.sidebar-count-badge,
+.project-count-badge {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+}
+.sidebar-terminal-children > .sidebar-tabs {
+  margin: 1px 0 3px 16px;
+  padding: 0 0 0 8px;
+}
 .sidebar-link kbd,
 .shortcut-hint {
   margin-left: auto;
@@ -1980,10 +2008,10 @@ svg {
   flex: 1;
   min-width: 0;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 7px;
   background: transparent;
   border: 0;
-  padding: 8px 10px;
+  padding: 7px 8px;
   font-size: 0.9286rem;
   font-weight: 520;
 }
@@ -1997,12 +2025,13 @@ svg {
   color: var(--muted);
   margin-left: auto;
 }
-.project-disclosure > svg:first-child {
+.project-disclosure > svg:not(.project-chevron):not(.project-pin) {
+  flex: none;
   color: var(--muted);
   transition: color var(--duration-fast) var(--ease-out);
 }
-.project-heading.current-project .project-disclosure > svg:first-child,
-.project-heading:hover .project-disclosure > svg:first-child {
+.project-heading.current-project .project-disclosure > svg:not(.project-chevron):not(.project-pin),
+.project-heading:hover .project-disclosure > svg:not(.project-chevron):not(.project-pin) {
   color: var(--strong);
 }
 /* Sidebar project markers: only these fixed ids are ever rendered. */
@@ -2026,7 +2055,7 @@ svg {
   border-radius: 2px;
   background: var(--project-color);
 }
-.sidebar-project[data-project-color] .project-disclosure > svg:first-child,
+.sidebar-project[data-project-color] .project-disclosure > svg:not(.project-chevron):not(.project-pin),
 .content-breadcrumb > button[data-project-color] > svg:first-child {
   color: var(--project-color);
 }
@@ -2195,20 +2224,73 @@ svg {
   background: var(--hover);
   color: var(--strong);
 }
-.project-heading > .icon-button {
-  width: 26px;
-  height: 26px;
-  min-height: 26px;
+.project-chevron {
+  flex: none;
   color: var(--muted);
-  opacity: 0.36;
-  transition: opacity var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  opacity: 0.7;
+  transition: transform 150ms var(--ease-out), opacity var(--duration-fast) var(--ease-out);
 }
-.project-heading:is(:hover, :focus-within, .current-project, :has([aria-expanded="true"])) > .icon-button {
+.project-chevron.expanded {
+  transform: rotate(90deg);
+}
+.project-heading:hover .project-chevron {
   opacity: 1;
 }
+.project-name-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-count-badge {
+  margin-right: 4px;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.project-heading-actions {
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding-inline-start: 14px;
+  background: linear-gradient(90deg, transparent, var(--hover) 32%);
+  border-radius: 0 8px 8px 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.project-heading-actions > .icon-button {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  color: var(--muted);
+}
+.project-heading-actions > .icon-button:hover:not(:disabled) {
+  color: var(--strong);
+  background: var(--paper);
+}
+.project-heading:is(:hover, :focus-within, :has([aria-expanded="true"])) > .project-heading-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.project-heading:is(:hover, :focus-within, :has([aria-expanded="true"])) > .project-count-badge {
+  opacity: 0;
+}
 @media (hover: none) {
-  .project-heading > .icon-button {
+  .project-heading-actions {
+    position: static;
+    transform: none;
+    padding-inline-start: 0;
+    background: transparent;
     opacity: 1;
+    pointer-events: auto;
+  }
+  .project-count-badge {
+    display: none;
   }
 }
 .project-action-menu {
@@ -2247,20 +2329,20 @@ svg {
   overflow: hidden;
 }
 .sidebar-tabs {
-  margin: 2px 0 5px 16px;
-  padding: 0 0 0 8px;
+  margin: 2px 0 6px 13px;
+  padding: 0 0 0 7px;
   border-left: 1px solid var(--line-subtle);
 }
 .project-session-toggle {
-  width: calc(100% - 25px);
-  margin: 0 0 5px 25px;
-  padding: 8px 8px 8px 35px;
+  width: calc(100% - 20px);
+  margin: 0 0 5px 20px;
+  padding: 6px 8px 6px 26px;
   justify-content: flex-start;
   text-align: left;
   border: 0;
   background: transparent;
   color: color-mix(in srgb, var(--sidebar-ink) 55%, transparent);
-  font-size: 0.9286rem;
+  font-size: 0.8571rem;
   font-weight: 400;
 }
 .project-session-toggle:hover {
@@ -2268,19 +2350,19 @@ svg {
   background: var(--hover);
 }
 .project-children .sidebar-empty {
-  padding-left: 36px;
+  padding-left: 28px;
 }
 .sidebar-tab {
   position: relative;
   display: flex;
   align-items: center;
-  border-radius: 8px;
-  margin-bottom: 2px;
-  min-height: 38px;
+  border-radius: 7px;
+  margin-bottom: 1px;
+  min-height: 32px;
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 .sidebar-tab > :is(button[role="tab"], .sidebar-session) {
-  min-height: 38px;
+  min-height: 32px;
 }
 .sidebar-tab:hover {
   background: var(--hover);
@@ -2290,27 +2372,40 @@ svg {
   color: var(--strong);
   font-weight: 540;
 }
+.sidebar-tab.active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 7px;
+  bottom: 7px;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--accent);
+}
 .sidebar-tab.active > button[role="tab"] svg,
 .sidebar-tab.active > .sidebar-session svg {
   color: var(--strong);
 }
-.sidebar-tab > button[role="tab"] {
+.sidebar-tab > button[role="tab"],
+.sidebar-tab > .sidebar-session {
   flex: 1;
   justify-content: flex-start;
   background: transparent;
   border: 0;
   min-width: 0;
-  padding: 8px;
-  font-size: 0.9286rem;
+  padding: 5px 7px;
+  font-size: 0.875rem;
   gap: 7px;
   color: inherit;
 }
-.sidebar-tab > button[role="tab"] > span {
+.sidebar-tab > button[role="tab"] > span,
+.sidebar-tab > .sidebar-session > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.sidebar-tab > button[role="tab"] svg {
+.sidebar-tab > button[role="tab"] svg,
+.sidebar-tab > .sidebar-session svg {
   flex: none;
   color: var(--muted);
 }
@@ -2324,12 +2419,16 @@ svg {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 26px;
-  height: 26px;
-  margin-right: 3px;
-  border-radius: 5px;
+  flex: 0 0 18px;
+  height: 18px;
+  margin-right: 4px;
+  border-radius: 4px;
   color: var(--muted);
+  opacity: 0.72;
   cursor: help;
+}
+.sidebar-tab:is(:hover, :focus-within, :has([aria-expanded="true"])) .session-owner {
+  opacity: 0;
 }
 .session-owner:is(:hover, :focus-visible) {
   color: var(--strong);
@@ -2378,6 +2477,23 @@ svg {
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
+.sidebar-tab > .row-more-button {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  background: var(--hover);
+  pointer-events: none;
+}
+.sidebar-tab.active > .row-more-button {
+  background: var(--selected);
+}
+.sidebar-tab:is(:hover, :focus-within, :has([aria-expanded="true"])) > .row-more-button:not(:disabled) {
+  pointer-events: auto;
+}
 .account-desktop-row:is(:hover, :focus-within, :has([aria-expanded="true"])) .row-more-button:not(:disabled),
 .sidebar-tab:is(:hover, :focus-within, :has([aria-expanded="true"])) .row-more-button:not(:disabled) {
   opacity: 1;
@@ -2410,6 +2526,12 @@ svg {
   }
   .row-more-button:not(:disabled) {
     opacity: 0.72;
+  }
+  .sidebar-tab > .row-more-button {
+    position: static;
+    transform: none;
+    background: transparent;
+    pointer-events: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

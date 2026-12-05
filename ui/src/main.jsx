@@ -73,6 +73,7 @@ import {
   readLocal,
   orderedTabs,
   splitTab,
+  isPlainShellTerminal,
   projectName,
   projectGroups,
   togglePinnedProject,
@@ -822,6 +823,23 @@ function App() {
   const newSplit = (tab, side, anchor) => {
     setTerminalChoice(previous => previous?.anchor === anchor ? null
       : { path: tab.workspace, anchor, split: { target: tab.id, side } });
+  };
+  const openShellTerminal = () => {
+    const shellTabs = displayTabs.filter(isPlainShellTerminal);
+    const currentShell =
+      shellTabs.find((tab) => tab.id === active) ||
+      shellTabs.find((tab) => !tab.ended) ||
+      shellTabs[0];
+    if (currentShell) {
+      select(currentShell.id);
+      return;
+    }
+    const targetPath = selectedProject || status.workspace || projects[0] || "";
+    createTerminal(targetPath, "shell").catch((e) => notify(e.message));
+  };
+  const createShellTerminal = () => {
+    const targetPath = selectedProject || status.workspace || projects[0] || "";
+    createTerminal(targetPath, "shell").catch((e) => notify(e.message));
   };
   const createTerminal = async (path, kind, accountId, autoHandoff, split) => {
     setTerminalChoice(null);
@@ -2180,6 +2198,8 @@ function App() {
             onSessionReorder={(path, order) => changeTabMetadata({ ...metadata,
               sessionOrder: { ...metadata.sessionOrder, [path]: order } })}
             onProjectSelect={setSelectedProject}
+            onOpenTerminal={openShellTerminal}
+            onCreateShellTerminal={createShellTerminal}
             onNewTerminal={newTerminal}
             terminalMenuAt={terminalMenuAt}
             onBrowser={openBrowser}

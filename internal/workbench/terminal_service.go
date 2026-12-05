@@ -409,7 +409,9 @@ func (s *Server) createTerminalLocked(input terminalRequest) (*terminalSession, 
 		workspace = input.Workspace
 	}
 	var err error
-	if input.Kind != "claude-login" {
+	if input.Kind == "shell" && input.Workspace == "" && workspace == "" {
+		workspace = ""
+	} else if input.Kind != "claude-login" {
 		workspace, err = s.connectProject(input.Workspace, false)
 		if err != nil {
 			return nil, err
@@ -428,7 +430,11 @@ func (s *Server) createTerminalLocked(input terminalRequest) (*terminalSession, 
 	if input.Kind != "claude-login" && s.supportsAgentAwake() {
 		input.programStatusID = randomToken()[:32]
 	}
-	script := terminalScript(guestPath(workspace), input.Kind, launchCommand, input.programStatusID)
+	guestDir := ""
+	if workspace != "" {
+		guestDir = guestPath(workspace)
+	}
+	script := terminalScript(guestDir, input.Kind, launchCommand, input.programStatusID)
 	var selection claudeSelection
 	var finished func()
 	if managed {
@@ -765,7 +771,11 @@ func managedClaudeTerminalScript(workspace, command, accountID, subject string, 
 }
 
 func terminalEnvironment(workspace, terminalID string) string {
-	prefix := "cd " + shellescape.Quote(workspace) + " && exec env TERM=xterm-256color COLORTERM=truecolor WORKBENCH_TERMINAL=1 "
+	cd := "cd ~"
+	if workspace != "" {
+		cd = "cd " + shellescape.Quote(workspace)
+	}
+	prefix := cd + " && exec env TERM=xterm-256color COLORTERM=truecolor WORKBENCH_TERMINAL=1 "
 	if terminalID != "" {
 		// This shell starts a new PTY with its own host-registered identifier.
 		prefix += "TERM_SESSION_ID=" + shellescape.Quote(terminalID) + " "

@@ -5,6 +5,7 @@ import { shortcut } from "./platform.mjs";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ChevronRight,
   CircleAlert,
   FileCode2,
   Folder,
@@ -27,7 +28,7 @@ import {
 import { ChromeNavIcon, ClawdNavIcon, TailscaleNavIcon } from "./sidebar-icons";
 import logo from "./logo.png";
 import claudeLogo from "./claude-logo.svg";
-import { dropAfter, isClientProjectPath, moveItem, orderedProjects as sortProjects, projectAppearance, projectName } from "./workspace-state.mjs";
+import { dropAfter, isClientProjectPath, isPlainShellTerminal, moveItem, orderedProjects as sortProjects, projectAppearance, projectName, readLocal } from "./workspace-state.mjs";
 import { ProjectAppearanceDialog, ProjectIcon } from "./project-appearance";
 import { WorkspaceTabs } from "./workspace-tabs";
 import { SESSION_PREVIEW_LIMIT, previewSessionRows, projectSessionRows, sessionKey, unassignedTerminalTabs } from "./session-order.mjs";
@@ -160,6 +161,8 @@ export function WorkspaceSidebar({
   onPin,
   onSessionReorder,
   splitDrag,
+  onOpenTerminal,
+  onCreateShellTerminal,
   onNewTerminal,
   terminalMenuAt,
   onBrowser,
@@ -205,7 +208,14 @@ export function WorkspaceSidebar({
   const showPlugins = Boolean(plugins && navVisibility.plugins);
   const showTailscale = Boolean(onTailscale && navVisibility.tailscale);
   const showSecondaryNav = showPlugins || showTailscale;
-  const [collapsed, setCollapsed] = useState({});
+  const [collapsed, setCollapsed] = useState(() => readLocal("claudecage:sidebar-projects-collapsed", {}));
+  const updateCollapsed = (updater) => {
+    setCollapsed((previous) => {
+      const next = typeof updater === "function" ? updater(previous) : updater;
+      try { localStorage.setItem("claudecage:sidebar-projects-collapsed", JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
   const [allSessionsShown, setAllSessionsShown] = useState({});
   const [projectMenu, setProjectMenu] = useState(null);
   const [fallbackDesktopMenu, setFallbackDesktopMenu] = useState(null);
@@ -268,16 +278,21 @@ export function WorkspaceSidebar({
     document.addEventListener("keydown", cancel, true);
     return () => document.removeEventListener("keydown", cancel, true);
   }, [Boolean(projectDrag)]);
-  const activeFolder = tabs.find((tab) => tab.id === active)?.workspace;
+  const activeTab = tabs.find((tab) => tab.id === active);
+  const activeFolder = activeTab && !isPlainShellTerminal(activeTab) ? activeTab.workspace : "";
   const activeWorkspace = projectGroups.find(group => group.folders.includes(activeFolder))?.workspace || activeFolder;
   useEffect(() => {
     if (activeWorkspace)
-      setCollapsed((previous) => ({ ...previous, [activeWorkspace]: false }));
+      updateCollapsed((previous) => previous[activeWorkspace] ? { ...previous, [activeWorkspace]: false } : previous);
   }, [active, activeWorkspace]);
   if (ssh?.expanded) return null;
   const healthy = ready && network.mode === "open";
+  const shellTabs = projectSessionRows(tabs.filter(isPlainShellTerminal), [], saved, undefined, sessionBaseline.current);
   // Terminals whose project was removed still count toward the host limit and must stay closable.
-  const otherTerminals = projectSessionRows(unassignedTerminalTabs(tabs, projects, projectGroups), [], saved, undefined, sessionBaseline.current);
+  const otherTerminals = projectSessionRows(
+    unassignedTerminalTabs(tabs.filter(tab => !isPlainShellTerminal(tab)), projects, projectGroups),
+    [], saved, undefined, sessionBaseline.current,
+  );
   const mainSidebar = (
     <aside className="workspace-sidebar" aria-label={tr("项目与终端")} inert={plugins?.open}>
       <div className="sidebar-top">
@@ -385,6 +400,49 @@ export function WorkspaceSidebar({
             )}
           </div>
         )}
+        {onOpenTerminal && (
+          <div className="sidebar-terminal-group">
+            <div className="sidebar-browser-row sidebar-terminal-row">
+              <button
+                className="sidebar-link"
+                onClick={onOpenTerminal}
+                disabled={!running || busy}
+                aria-label={tr("终端")}
+                title={`${tr("终端")} ${shortcut("⇧⌘↵")}`}
+              >
+                <SquareTerminal size={16} strokeWidth={1.7} />
+                <span className="sidebar-link-label">{tr("终端")}</span>
+                {shellTabs.length > 0 && <span className="sidebar-count-badge" aria-hidden="true">{shellTabs.length}</span>}
+              </button>
+              <button
+                className="icon-button sidebar-terminal-new"
+                onClick={onCreateShellTerminal || onOpenTerminal}
+                disabled={!running || busy}
+                aria-label={tr("新建终端")}
+                title={tr("新建终端")}
+              >
+                <Plus size={15} />
+              </button>
+            </div>
+            {shellTabs.length > 0 && (
+              <div className="sidebar-terminal-children">
+                <WorkspaceTabs
+                  tabs={shellTabs}
+                  saved={saved}
+                  active={home || desktopOpen ? "" : active}
+                  label={tr("终端")}
+                  busy={busy}
+                  ready={ready}
+                  onSelect={onSelect}
+                  onClose={onClose}
+                  onRename={onRename}
+                  onPin={onPin}
+                  splitDrag={splitDrag}
+                />
+              </div>
+            )}
+          </div>
+        )}
         <button className={`sidebar-link ${claudeAccountsOpen ? "selected" : ""}`} onClick={onClaudeAccounts}
           aria-current={claudeAccountsOpen ? "page" : undefined} title={tr("Claude 账号管理")}>
           <ClawdNavIcon size={16} /><span className="sidebar-link-label">{tr("Claude 账号管理")}</span>
@@ -459,7 +517,7 @@ export function WorkspaceSidebar({
           const project = projectName(path, projectGroups);
           const pinned = pinnedSet.has(path);
           const appearance = projectAppearance(projectAppearances, path);
-          const rows = projectSessionRows(tabs.filter(tab => tab.kind === "terminal" && folders.includes(tab.workspace)),
+          const rows = projectSessionRows(tabs.filter(tab => tab.kind === "terminal" && !isPlainShellTerminal(tab) && folders.includes(tab.workspace)),
             sessions.filter(session => folders.includes(session.workspace)), saved, saved.sessionOrder?.[path], sessionBaseline.current);
           const rowMetadata = { ...saved };
           for (const row of rows) rowMetadata[row.id] = { ...saved[row.id], pinned: row.sessionPinned };
@@ -542,7 +600,7 @@ export function WorkspaceSidebar({
                       suppressProjectClick.current = false;
                       return;
                     }
-                    setCollapsed((previous) => ({
+                    updateCollapsed((previous) => ({
                       ...previous,
                       [path]: expanded,
                     }));
@@ -550,41 +608,47 @@ export function WorkspaceSidebar({
                     onProjectSelect(path);
                   }}
                 >
+                  <ChevronRight size={12} className={`project-chevron ${expanded ? "expanded" : ""}`} aria-hidden="true" />
                   <ProjectIcon icon={appearance.icon} expanded={expanded} />
-                  <span>{project}</span>
+                  <span className="project-name-label">{project}</span>
                   {pinned && <Pin size={11} className="project-pin" aria-label={tr("已置顶")} />}
                 </button>
-                <button
-                  className="icon-button"
-                  aria-label={tr("在 {0} 新建终端", (project))}
-                  title={tr("新建终端")}
-                  aria-haspopup="menu"
-                  data-terminal-location={path}
-                  disabled={!running || busy}
-                  onClick={(event) => {
-                    setProjectMenu(null);
-                    setCollapsed((previous) => ({
-                      ...previous,
-                      [path]: false,
-                    }));
-                    onNewTerminal(path, event.currentTarget);
-                  }}
-                >
-                  <SquareTerminal size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-button project-more-button"
-                  aria-label={tr("{0} 的操作", (project))}
-                  title={tr("{0} 的操作", (project))}
-                  aria-haspopup="menu"
-                  aria-expanded={projectMenu?.path === path}
-                  aria-controls={projectMenu?.path === path ? "project-action-menu" : undefined}
-                  disabled={busy}
-                  onClick={(event) => openProjectMenu(path, event.currentTarget)}
-                >
-                  <MoreHorizontal size={15} />
-                </button>
+                {rows.length > 0 && (
+                  <span className="project-count-badge" aria-hidden="true">{rows.length}</span>
+                )}
+                <div className="project-heading-actions">
+                  <button
+                    className="icon-button"
+                    aria-label={tr("在 {0} 新建终端", (project))}
+                    title={tr("新建终端")}
+                    aria-haspopup="menu"
+                    data-terminal-location={path}
+                    disabled={!running || busy}
+                    onClick={(event) => {
+                      setProjectMenu(null);
+                      updateCollapsed((previous) => ({
+                        ...previous,
+                        [path]: false,
+                      }));
+                      onNewTerminal(path, event.currentTarget);
+                    }}
+                  >
+                    <Plus size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button project-more-button"
+                    aria-label={tr("{0} 的操作", (project))}
+                    title={tr("{0} 的操作", (project))}
+                    aria-haspopup="menu"
+                    aria-expanded={projectMenu?.path === path}
+                    aria-controls={projectMenu?.path === path ? "project-action-menu" : undefined}
+                    disabled={busy}
+                    onClick={(event) => openProjectMenu(path, event.currentTarget)}
+                  >
+                    <MoreHorizontal size={15} />
+                  </button>
+                </div>
               </div>
               {terminalMenuAt(path)}
               {expanded && folders.length > 1 && <div className="sidebar-project-folders" aria-label={tr("{0} 的文件夹", (project))}>

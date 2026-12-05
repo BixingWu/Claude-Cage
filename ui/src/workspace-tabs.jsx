@@ -432,7 +432,7 @@ export function WorkspaceTabs({
               </button>
               {!horizontal && !vertical && runningElsewhere &&
                 <span className="session-owner" role="img" aria-label={runningNotice} tabIndex={0}>
-                  <OwnerIcon size={15} aria-hidden="true" />
+                  <OwnerIcon size={12} aria-hidden="true" />
                 </span>}
               {horizontal || vertical ? (
                 <button
