@@ -524,6 +524,7 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("GET /api/environment/guest-profile", s.guestProfileOptions)
 	mux.HandleFunc("POST /api/environment/guest-profile/preview", s.guestProfileOptions)
 	s.registerCacheMaintenance(mux)
+	s.registerGitSettings(mux)
 	s.registerDeviceReset(mux)
 	mux.HandleFunc("GET /api/environment/guest-systems", s.guestInstallation)
 	mux.HandleFunc("DELETE /api/environment/guest-systems", s.guestInstallation)

@@ -1145,3 +1145,95 @@
     padding: 6px 10px;
   }
 }
+
+/* ── Git & GitHub guest settings card ────────────────────── */
+.settings-page .settings-git-identity-row {
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+.settings-page .settings-git-identity-fields {
+  display: flex;
+  flex: 0 1 420px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.settings-page .settings-git-identity-fields > input:first-child {
+  flex: 0 1 136px;
+  min-width: 96px;
+}
+.settings-page .settings-git-identity-fields > input:nth-child(2) {
+  flex: 1 1 224px;
+  min-width: 150px;
+  max-width: 260px;
+}
+.settings-page .settings-content .settings-git-btn,
+.settings-page .settings-content .settings-git-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: var(--s-xs);
+  font-weight: 560;
+  white-space: nowrap;
+}
+.settings-page .settings-git-inline-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.settings-page .settings-git-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted);
+  flex: none;
+}
+.settings-page .settings-git-dot.ready {
+  background: var(--success);
+}
+.settings-page .settings-git-device-hint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.settings-page .settings-content .settings-git-code-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--strong);
+  font-size: var(--s-xs);
+  cursor: pointer;
+}
+.settings-page .settings-content .settings-git-code-chip code {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.settings-page .settings-git-token-row {
+  gap: 12px;
+  background: color-mix(in srgb, var(--chrome) 50%, var(--paper));
+}
+.settings-page .settings-git-token-row > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.settings-page .settings-git-error-row {
+  min-height: 0 !important;
+  padding: 10px 18px !important;
+  background: color-mix(in srgb, var(--danger) 6%, var(--paper));
+}
+.settings-page .settings-git-error-row > small {
+  color: var(--danger);
+  font-size: var(--s-xs);
+  line-height: 1.45;
+}

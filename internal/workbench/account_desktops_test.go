@@ -442,6 +442,9 @@ func TestLinuxAccountDesktopScriptWiresPortalAndIsolatedInput(t *testing.T) {
 		`"$XDG_RUNTIME_DIR/xsettings.fixed"`,
 		`/usr/local/libexec/display-governor &`,
 		`Gtk/EnableAnimations 0`,
+		`if [[ -f "$work_home/.config/workbench/share-git-desktops" ]]; then`,
+		`GIT_CONFIG_GLOBAL="$work_home/.gitconfig"`,
+		`GH_CONFIG_DIR="$work_home/.config/gh"`,
 	} {
 		if !strings.Contains(linuxAccountDesktop, want) {
 			t.Fatalf("linux-account-desktop.sh missing %q", want)

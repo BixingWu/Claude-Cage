@@ -172,7 +172,10 @@ on_term() {
   kill -TERM "$$"
 }
 trap on_term TERM
-export PATH=/usr/bin:/bin XDG_CURRENT_DESKTOP=Openbox
+export PATH="/usr/local/bin:/usr/bin:/bin" XDG_CURRENT_DESKTOP=Openbox
+if [[ -f "$work_home/.config/workbench/share-git-desktops" ]]; then
+  export GIT_CONFIG_GLOBAL="$work_home/.gitconfig" GH_CONFIG_DIR="$work_home/.config/gh"
+fi
 mkdir -p "$HOME" "$base/data" "$HOME/.local/share/applications" "$HOME/.config"
 # Give the login browser the same profile, network namespace and callback
 # handler as its originating Desktop. gio reads these defaults in this HOME.

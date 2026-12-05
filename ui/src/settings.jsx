@@ -42,6 +42,7 @@ import { EnvironmentCache } from "./environment-cache";
 import { EnvironmentDeviceReset } from "./environment-device-reset";
 import { ResourceSettings } from "./resources";
 import { DiagnosticSettings } from "./diagnostics.jsx";
+import { GitSettings } from "./git-settings";
 import { AccountSettings } from "./account";
 import { AboutSettings } from "./about-settings";
 import { useTranslation } from "./interface-language.mjs";
@@ -779,6 +780,12 @@ export function SettingsPanel({
                       onChange={(event) => update("transfer_allow_unclean", event.target.checked)} />
                   </label>
                 </div>
+                {!isRemoteClient() && (
+                  <GitSettings
+                    ready={Boolean(status?.vm_running && status?.ready)}
+                    disabled={busy}
+                  />
+                )}
                 <h4>{tr("键盘习惯")}</h4>
                 <div className="choice-list choice-list--grid">
                   {(usesControl
