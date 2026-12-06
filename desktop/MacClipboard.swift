@@ -99,6 +99,21 @@ enum MacClipboard {
         return .none
     }
 
+    static func imageFilePNG(_ url: URL) -> ImageResult {
+        guard isImageFileURL(url), isReadableLocalEntry(url),
+              let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true,
+              let size = values.fileSize, size > 0, size <= 100 * 1024 * 1024 else {
+            return .none
+        }
+        guard let image = NSImage(contentsOf: url),
+              let tiff = image.tiffRepresentation,
+              let bitmap = NSBitmapImageRep(data: tiff) else {
+            return .none
+        }
+        return encodeBitmapPNG(bitmap)
+    }
+
     static func imagePNG(_ board: NSPasteboard) -> ImageResult {
         switch directImagePNG(board) {
         case .png(let data): return .png(data)

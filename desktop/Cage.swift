@@ -683,10 +683,15 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 fileCommand(["clipboard-files", "--json", "--connection", body["connection_id"] as? String ?? "local", "send"] + urls.map(\.path), clipboardReader: reader) { result, error in
                     defer { self.clipboardReaders.removeValue(forKey: reader); self.collectClipboardCaches() }
                     guard error == nil, var payload = result as? [String:Any] else {
-                        if urls.count == 1, generation == self.clipboardGeneration, board.changeCount == revision,
-                           case .png(let png) = MacClipboard.directImagePNG(board) {
-                            replyHandler(["revision":revision,"png":png.base64EncodedString()],nil)
-                            return
+                        if urls.count == 1, generation == self.clipboardGeneration, board.changeCount == revision {
+                            if case .png(let png) = MacClipboard.directImagePNG(board) {
+                                replyHandler(["revision":revision,"png":png.base64EncodedString()],nil)
+                                return
+                            }
+                            if case .png(let png) = MacClipboard.imageFilePNG(urls[0]) {
+                                replyHandler(["revision":revision,"png":png.base64EncodedString()],nil)
+                                return
+                            }
                         }
                         replyHandler(nil,error ?? "剪贴板文件传递失败"); return
                     }
@@ -761,6 +766,8 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 do { replyHandler(try rememberFiles(urls), nil) }
                 catch {
                     if urls.count == 1, case .png(let png) = MacClipboard.directImagePNG(board) {
+                        replyHandler(["png":png.base64EncodedString()],nil)
+                    } else if urls.count == 1, case .png(let png) = MacClipboard.imageFilePNG(urls[0]) {
                         replyHandler(["png":png.base64EncodedString()],nil)
                     } else {
                         replyHandler(nil, error.localizedDescription)

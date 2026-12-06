@@ -120,6 +120,23 @@ enum MacClipboardTests {
         precondition(!MacClipboard.shouldPreferDirectImageOverFiles(pb, urls: rtfURLs),
                      "rich text pasteboard must not prefer image")
 
+        // 8. Readable image file fallback converts image files to PNG and ignores non-image files.
+        switch MacClipboard.imageFilePNG(readablePNG) {
+        case .png(let out):
+            let decoded = NSBitmapImageRep(data: out)!
+            precondition(decoded.pixelsWide == 24 && decoded.pixelsHigh == 18)
+        default:
+            preconditionFailure("expected imageFilePNG to decode readable PNG file")
+        }
+        switch MacClipboard.imageFilePNG(readablePDF) {
+        case .none: break
+        default: preconditionFailure("imageFilePNG must ignore non-image files")
+        }
+        switch MacClipboard.imageFilePNG(missingWeChatURL) {
+        case .none: break
+        default: preconditionFailure("imageFilePNG must ignore missing files")
+        }
+
         print("MacClipboardTests: all checks passed")
     }
 }
