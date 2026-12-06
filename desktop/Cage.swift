@@ -501,6 +501,7 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else { throw CageUpdateError("请选择本机文件") }
             let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
             guard values.isRegularFile == true, values.isSymbolicLink != true else { throw CageUpdateError("请选择普通文件，暂不支持文件夹或链接") }
+            guard FileManager.default.isReadableFile(atPath: url.path) else { throw CageUpdateError("无法读取所选文件，请检查文件权限或另存后重试") }
             guard let size = values.fileSize, size <= 2 * 1024 * 1024 * 1024 else { throw CageUpdateError("每个文件不能超过 2 GB") }
         }
         let now = Date()
@@ -664,12 +665,31 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             let board = NSPasteboard.general
             let revision = board.changeCount
             if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly:true]) as? [URL], !urls.isEmpty {
+                if MacClipboard.shouldPreferDirectImageOverFiles(board, urls: urls) {
+                    switch MacClipboard.directImagePNG(board) {
+                    case .png(let png):
+                        replyHandler(["revision":revision,"png":png.base64EncodedString()],nil); return
+                    case .tooLarge:
+                        if !MacClipboard.isReadableLocalEntry(urls[0]) {
+                            replyHandler(nil,"图片不能超过 20 MB 或 4000 万像素"); return
+                        }
+                    case .none:
+                        break
+                    }
+                }
                 if body["defer_files"] as? Bool == true { replyHandler(["revision":revision,"files_pending":true,"count":urls.count],nil); return }
                 let reader = UUID(), generation = clipboardGeneration
                 clipboardReaders[reader] = urls.map(\.path)
                 fileCommand(["clipboard-files", "--json", "--connection", body["connection_id"] as? String ?? "local", "send"] + urls.map(\.path), clipboardReader: reader) { result, error in
                     defer { self.clipboardReaders.removeValue(forKey: reader); self.collectClipboardCaches() }
-                    guard error == nil, var payload = result as? [String:Any] else { replyHandler(nil,error ?? "剪贴板文件传递失败"); return }
+                    guard error == nil, var payload = result as? [String:Any] else {
+                        if urls.count == 1, generation == self.clipboardGeneration, board.changeCount == revision,
+                           case .png(let png) = MacClipboard.directImagePNG(board) {
+                            replyHandler(["revision":revision,"png":png.base64EncodedString()],nil)
+                            return
+                        }
+                        replyHandler(nil,error ?? "剪贴板文件传递失败"); return
+                    }
                     if generation != self.clipboardGeneration || board.changeCount != revision, let id = payload["files"] as? String {
                         self.fileCommand(["clipboard-files", "--json", "--connection", body["connection_id"] as? String ?? "local", "release", id]) { _, _ in }
                     }
@@ -678,11 +698,16 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 }
             } else if let text = clipboardText(board) {
                 replyHandler(["revision":revision,"text":text],nil)
-            } else if let image = NSImage(pasteboard:board), let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data:tiff) {
-                guard bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0, bitmap.pixelsWide <= 40_000_000 / bitmap.pixelsHigh,
-                      let png = bitmap.representation(using:.png,properties:[:]), png.count <= 20 * 1024 * 1024 else { replyHandler(nil,"图片不能超过 20 MB 或 4000 万像素"); return }
-                replyHandler(["revision":revision,"png":png.base64EncodedString()],nil)
-            } else { replyHandler(["revision":revision,"text":board.string(forType:.string) ?? ""],nil) }
+            } else {
+                switch MacClipboard.imagePNG(board) {
+                case .png(let png):
+                    replyHandler(["revision":revision,"png":png.base64EncodedString()],nil)
+                case .tooLarge:
+                    replyHandler(nil,"图片不能超过 20 MB 或 4000 万像素")
+                case .none:
+                    replyHandler(["revision":revision,"text":board.string(forType:.string) ?? ""],nil)
+                }
+            }
         case "clipboardSyncWrite":
             watchClipboardCaches()
             let board = NSPasteboard.general
@@ -721,19 +746,38 @@ final class CageApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         case "clipboardReadContent":
             let board = NSPasteboard.general
             if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
+                if MacClipboard.shouldPreferDirectImageOverFiles(board, urls: urls) {
+                    switch MacClipboard.directImagePNG(board) {
+                    case .png(let png):
+                        replyHandler(["png":png.base64EncodedString()],nil); return
+                    case .tooLarge:
+                        if !MacClipboard.isReadableLocalEntry(urls[0]) {
+                            replyHandler(nil,"图片不能超过 20 MB 或 4000 万像素"); return
+                        }
+                    case .none:
+                        break
+                    }
+                }
                 do { replyHandler(try rememberFiles(urls), nil) }
-                catch { replyHandler(nil, error.localizedDescription) }
+                catch {
+                    if urls.count == 1, case .png(let png) = MacClipboard.directImagePNG(board) {
+                        replyHandler(["png":png.base64EncodedString()],nil)
+                    } else {
+                        replyHandler(nil, error.localizedDescription)
+                    }
+                }
             } else if let text = clipboardText(board) {
                 replyHandler(["text":text],nil)
-            } else if let image = NSImage(pasteboard: board), let tiff = image.tiffRepresentation,
-               let bitmap = NSBitmapImageRep(data: tiff) {
-                guard bitmap.pixelsWide > 0, bitmap.pixelsHigh > 0,
-                      bitmap.pixelsWide <= 40_000_000 / bitmap.pixelsHigh,
-                      let png = bitmap.representation(using: .png, properties: [:]), png.count <= 20 * 1024 * 1024 else {
-                    replyHandler(nil,"图片不能超过 20 MB 或 4000 万像素"); return
+            } else {
+                switch MacClipboard.imagePNG(board) {
+                case .png(let png):
+                    replyHandler(["png":png.base64EncodedString()],nil)
+                case .tooLarge:
+                    replyHandler(nil,"图片不能超过 20 MB 或 4000 万像素")
+                case .none:
+                    replyHandler(["text":board.string(forType:.string) ?? ""],nil)
                 }
-                replyHandler(["png":png.base64EncodedString()],nil)
-            } else { replyHandler(["text":board.string(forType:.string) ?? ""],nil) }
+            }
         case "chooseUploadFiles":
             guard !nativeFilePanelOpen else { replyHandler(nil,"请先完成当前文件窗口"); return }
             let panel = NSOpenPanel()
