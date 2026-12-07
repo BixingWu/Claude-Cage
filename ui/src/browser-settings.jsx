@@ -18,7 +18,7 @@ const sections = [
 export function BrowserSettingsPage({ tab, tabs, currentHome, layout, onLayoutChange, onSaved, onInternal, onOpenPage, onConfirm, onSectionChange }) {
   const tr = useTranslation();
   const [section, setSection] = useState(tab.url.split('#')[1] || 'general'), [query, setQuery] = useState('');
-  const [home, setHome] = useState(currentHome || 'https://www.bing.com/'), [savedHome, setSavedHome] = useState(currentHome || 'https://www.bing.com/');
+  const [home, setHome] = useState(currentHome || 'https://www.google.com/'), [savedHome, setSavedHome] = useState(currentHome || 'https://www.google.com/');
   const [saving, setSaving] = useState(false), [error, setError] = useState(''), [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [cookieSession, setCookieSession] = useState('normal');

@@ -49,9 +49,9 @@ try {
   await page.waitForFunction(
     () =>
       document.querySelector('[aria-label="网页地址或搜索"]')?.value ===
-      "https://www.bing.com/",
+      "https://www.google.com/",
   );
-  assert.equal(state.tabs[0].url, "https://www.bing.com/");
+  assert.equal(state.tabs[0].url, "https://www.google.com/");
   await page.getByRole("button", { name: "浏览器菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: "设置", exact: true }).click();
   await page.getByLabel("新标签页地址", { exact: true }).fill("https://example.com/start");

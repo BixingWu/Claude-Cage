@@ -64,7 +64,7 @@ func (p Preferences) locationOptions() exitpolicy.LookupOptions {
 	return exitpolicy.LookupOptions{IPInfoFallback: p.LocationIPInfoFallback}
 }
 
-const defaultBrowserHomeURL = "https://www.bing.com/"
+const defaultBrowserHomeURL = "https://www.google.com/"
 
 func claudeTerminalCommand(p Preferences) string {
 	if strings.TrimSpace(p.ClaudeTerminalCommand) == "" {

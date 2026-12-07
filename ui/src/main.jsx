@@ -754,7 +754,7 @@ function App() {
     }
   };
   const openBrowserPage = async (
-    url = settings?.browser_home_url || "https://www.bing.com/",
+    url = settings?.browser_home_url || "https://www.google.com/",
     incognito = Boolean(current?.incognito),
   ) => {
     setTailnetLogin(null);

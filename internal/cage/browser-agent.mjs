@@ -37,7 +37,7 @@ const displaySettings = createDisplaySettings({ file: "/home/cage-browser/.cache
 process.on("exit", () => displaySettings.close());
 const selectionFile = "/home/cage-browser/workbench-state.json";
 const homepageFile = "/home/cage-browser/homepage.json";
-let homeURL = "https://www.bing.com/";
+let homeURL = "https://www.google.com/";
 try {
   homeURL = checkedURL(JSON.parse(readFileSync(homepageFile, "utf8")).url);
 } catch {}
