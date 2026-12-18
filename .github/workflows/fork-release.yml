@@ -25,7 +25,7 @@ jobs:
       github.repository != 'Lee-xeo/Claude-Cage' &&
       (github.event_name != 'push' || github.ref_type == 'tag' ||
       (github.repository == 'BixingWu/Claude-Cage' && github.actor == github.repository_owner &&
-      github.event.before == '2e8538942b0384954cc972365984ff331c280527'))
+      github.event.before == 'a779754722bfd2eb724bd43ec6ad9d79dcda9824'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -158,6 +158,24 @@ jobs:
         with:
           path: _output/intel-runtime
           key: fork-intel-runtime-${{ hashFiles('scripts/build-intel-macos-runtime.sh', 'scripts/ci-intel-macos-deps.sh', 'patches/qemu-intel-macos/*.patch') }}-${{ steps.runtime-inputs.outputs.digest }}
+      - name: Preload GNU sources from the official archive
+        run: |
+          # Some ftpmirror redirects point to hosts with an invalid certificate.
+          # The packaging script checks each cached file against the keg's hash again.
+          source scripts/build-intel-macos-runtime.sh
+          for lib in gettext libunistring; do
+            prefix=$(brew --prefix "$lib") || continue
+            recipe="$prefix/.brew/$lib.rb"
+            [[ -f "$recipe" ]] || continue
+            url=$(awk -F'"' '/^[[:space:]]*url "/ { print $2; exit }' "$recipe")
+            digest=$(awk -F'"' '/^[[:space:]]*sha256 "/ { print $2; exit }' "$recipe")
+            [[ "$url" == https://ftpmirror.gnu.org/gnu/*.tar.* && "$digest" =~ ^[a-f0-9]{64}$ ]] || continue
+            keg=$(cd "$prefix" && pwd -P)
+            file="$lib-${keg##*/}-source.tar.${url##*.}"
+            if ! download_to "$PWD/_output/intel-runtime/downloads" "$file" "${url/ftpmirror.gnu.org/ftp.gnu.org}" "$digest"; then
+              echo "Using the original verified $lib download during packaging."
+            fi
+          done
       - name: Build and package macOS Intel DMG
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
@@ -286,7 +304,7 @@ jobs:
       always() && needs.prepare.outputs.repair == 'yes' &&
       needs.macos-intel.result == 'success' &&
       github.repository == 'BixingWu/Claude-Cage' && github.actor == github.repository_owner &&
-      github.event.before == '2e8538942b0384954cc972365984ff331c280527'
+      github.event.before == 'a779754722bfd2eb724bd43ec6ad9d79dcda9824'
     needs: [prepare, macos-intel]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
