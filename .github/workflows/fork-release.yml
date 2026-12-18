@@ -2,6 +2,7 @@ name: Build and Publish ClaudeCage Fork Release
 
 on:
   push:
+    branches: [claude-cage-custom]
     tags:
       - 'v*-custom*'
   workflow_dispatch:
@@ -20,11 +21,16 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.repository != 'Lee-xeo/Claude-Cage'
+    if: >-
+      github.repository != 'Lee-xeo/Claude-Cage' &&
+      (github.event_name != 'push' || github.ref_type == 'tag' ||
+      (github.repository == 'BixingWu/Claude-Cage' && github.actor == github.repository_owner &&
+      github.event.before == '2e8538942b0384954cc972365984ff331c280527'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+      repair: ${{ steps.meta.outputs.repair }}
       version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +51,10 @@ jobs:
           node scripts/check-repository-files.mjs
           node scripts/check-script-syntax.mjs
           version=$(tr -d '\r\n' < VERSION)
-          if [[ "$EVENT_NAME" == "push" ]]; then
+          if [[ "$EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            tag=v0.2.5-custom.8
+            echo "repair=yes" >> "$GITHUB_OUTPUT"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
             tag="$REF_NAME"
           elif [[ -n "$INPUT_TAG" ]]; then
             tag="$INPUT_TAG"
@@ -56,7 +65,7 @@ jobs:
           printf 'tag=%s\nversion=%s\n' "$tag" "$version" >> "$GITHUB_OUTPUT"
 
   macos-arm64:
-    if: github.repository != 'Lee-xeo/Claude-Cage'
+    if: github.repository != 'Lee-xeo/Claude-Cage' && needs.prepare.outputs.repair != 'yes'
     needs: prepare
     runs-on: macos-15
     timeout-minutes: 60
@@ -125,23 +134,30 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install Intel runtime build dependencies
-        run: |
-          brew install glib gettext pcre2 libffi pixman pkgconf meson ninja
-          brew upgrade glib gettext pcre2
+        run: bash scripts/ci-intel-macos-deps.sh
+      - name: Build the exact source of the original release
+        if: needs.prepare.outputs.repair == 'yes'
+        uses: actions/checkout@v4
+        with:
+          ref: 2e8538942b0384954cc972365984ff331c280527
+          persist-credentials: false
       - name: Describe Intel runtime cache key
         id: runtime-inputs
         run: |
           {
             xcrun --show-sdk-version
             xcrun clang --version | head -n 1
-            python3 -c 'import sys; print("python", *sys.version_info[:2])'
-            brew list --versions pixman libffi gettext pkgconf meson ninja
+            python3 -c 'import sys; print("python", sys.version.split()[0], sys.executable)'
+            command -v meson
+            meson --version
+            brew list --versions pixman libffi gettext pkgconf ninja
           } > "$RUNNER_TEMP/intel-runtime-inputs"
           printf 'digest=%s\n' "$(shasum -a 256 "$RUNNER_TEMP/intel-runtime-inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
+        if: needs.prepare.outputs.repair != 'yes'
         with:
           path: _output/intel-runtime
-          key: fork-intel-runtime-${{ hashFiles('scripts/build-intel-macos-runtime.sh') }}-${{ steps.runtime-inputs.outputs.digest }}
+          key: fork-intel-runtime-${{ hashFiles('scripts/build-intel-macos-runtime.sh', 'scripts/ci-intel-macos-deps.sh', 'patches/qemu-intel-macos/*.patch') }}-${{ steps.runtime-inputs.outputs.digest }}
       - name: Build and package macOS Intel DMG
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
@@ -160,7 +176,7 @@ jobs:
           retention-days: 14
 
   windows-amd64:
-    if: github.repository != 'Lee-xeo/Claude-Cage'
+    if: github.repository != 'Lee-xeo/Claude-Cage' && needs.prepare.outputs.repair != 'yes'
     needs: prepare
     runs-on: windows-2025
     timeout-minutes: 90
@@ -204,7 +220,7 @@ jobs:
           retention-days: 14
 
   linux-amd64:
-    if: github.repository != 'Lee-xeo/Claude-Cage'
+    if: github.repository != 'Lee-xeo/Claude-Cage' && needs.prepare.outputs.repair != 'yes'
     needs: prepare
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -264,6 +280,61 @@ jobs:
           overwrite: true
           compression-level: 0
           retention-days: 14
+
+  add-intel:
+    if: >-
+      always() && needs.prepare.outputs.repair == 'yes' &&
+      needs.macos-intel.result == 'success' &&
+      github.repository == 'BixingWu/Claude-Cage' && github.actor == github.repository_owner &&
+      github.event.before == '2e8538942b0384954cc972365984ff331c280527'
+    needs: [prepare, macos-intel]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: fork-release-macos-amd64
+      - name: Append the missing Intel installer without replacing existing downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v0.2.5-custom.8
+          dmg="ClaudeCage-$tag-macos-amd64.dmg"
+          [[ -s "$dmg" && ! -L "$dmg" ]]
+          sha256sum "$dmg" > "$dmg.sha256"
+          sha256sum --check --strict "$dmg.sha256"
+          gh api "repos/$REPO/releases/tags/$tag" > before.json
+          jq -e --arg dmg "$dmg" '
+            .id == 487700454 and .tag_name == "v0.2.5-custom.8" and
+            .target_commitish == "2e8538942b0384954cc972365984ff331c280527" and
+            (.immutable | not) and (.draft | not) and
+            all(.assets[]; .name != $dmg and .name != ($dmg + ".sha256"))' before.json >/dev/null
+          python3 - "$dmg" <<'PY'
+          from pathlib import Path
+          import json, sys
+          dmg = Path(sys.argv[1])
+          body = json.loads(Path("before.json").read_text())["body"]
+          url = f"https://github.com/BixingWu/Claude-Cage/releases/download/v0.2.5-custom.8/{dmg.name}"
+          size = (dmg.stat().st_size + 1048575) // 1048576
+          row = f"| macOS 14+ · Intel (VT-x) | [下载 / Download · {size}M]({url}) | `{dmg.name}` |"
+          verify = f"- macOS Intel · `shasum -a 256 \"{dmg.name}\"` · [Intel 独立校验值 / Intel checksum]({url}.sha256)"
+          for anchor, value in [("| Windows 10",row), ("- Windows PowerShell", verify)]:
+              assert body.count(anchor) == 1 and value not in body
+              body = body.replace(anchor, value + "\n" + anchor)
+          assert body.count("[SHA256SUMS]") == 1
+          body = body.replace("[SHA256SUMS]", f"[Intel Mac SHA-256]({url}.sha256) · [其他平台 / Other platforms · SHA256SUMS]")
+          body = body.replace("对照本页的 SHA256SUMS。", "Intel Mac 请对照独立校验值，其他平台请对照 SHA256SUMS。")
+          Path("notes.md").write_text(body)
+          PY
+          gh release upload "$tag" --repo "$REPO" "$dmg" "$dmg.sha256"
+          gh api "repos/$REPO/releases/tags/$tag" > after.json
+          jq -e --slurpfile old before.json --arg dmg "$dmg" --arg hash "sha256:$(cut -d' ' -f1 "$dmg.sha256")" '
+            .body == $old[0].body and any(.assets[]; .name == $dmg and .digest == $hash)' after.json >/dev/null
+          gh release edit "$tag" --repo "$REPO" --notes-file notes.md
 
   publish:
     if: >-
