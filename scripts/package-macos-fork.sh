@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64) arch=arm64; chip='Apple Silicon (M1/M2/M3/M4)' ;;
+  Darwin-arm64) arch=arm64; chip='Apple Silicon (M series)' ;;
   Darwin-x86_64) arch=amd64; chip='Intel Mac (VT-x)' ;;
   *) echo 'macOS packaging requires Apple Silicon or Intel macOS 14+.' >&2; exit 1 ;;
 esac
@@ -49,6 +49,9 @@ release="${output_dir:-$PWD/_output/fork-releases/$tag/macos-$arch}"
 mkdir -p "$PWD/_output" "$release"
 
 if [[ -z "$app_path" ]]; then
+  if [[ "$tag" =~ -custom\.([0-9]+)$ ]]; then
+    export CAGE_BUILD_NUMBER="${BASH_REMATCH[1]}"
+  fi
   CAGE_SIGNING_IDENTITY='-' CAGE_BUILD_OUTPUT="$bundle" bash scripts/build-app.sh
 fi
 
@@ -56,7 +59,7 @@ fi
 codesign --verify --deep --strict "$bundle"
 
 case "$(lipo -archs "$bundle/Contents/MacOS/Cage")" in
-  arm64) arch=arm64; chip='Apple Silicon (M1/M2/M3/M4)'; chip_zh='Apple Silicon Mac（M1/M2/M3/M4）' ;;
+  arm64) arch=arm64; chip='Apple Silicon (M series)'; chip_zh='Apple Silicon Mac（M 系列）' ;;
   x86_64) arch=amd64; chip='Intel Mac (VT-x)'; chip_zh='Intel 处理器的 Mac（需支持 VT-x 硬件虚拟化）' ;;
   *) echo 'Application bundle architecture must be arm64 or x86_64.' >&2; exit 1 ;;
 esac
@@ -76,34 +79,40 @@ ditto "$bundle" "$stage/ClaudeCage.app"
 ln -s /Applications "$stage/Applications"
 
 cat > "$stage/安装说明 - Read Me.txt" <<EOF
-ClaudeCage (${tag})
-================================================================
+ClaudeCage ${tag}  ·  ${chip}
+============================================================
 
-【中文安装说明】
-1. 将 ClaudeCage.app 拖入 Applications（应用程序）文件夹。
-2. 首次打开前请在「终端 (Terminal)」执行以下一行命令解除下载隔离属性：
+中文  |  ${chip_zh}，macOS 14 或更新版本
 
-   xattr -dr com.apple.quarantine /Applications/ClaudeCage.app
+首次安装
+  1. 在苹果菜单 → 关于本机确认机型。用同一发布页的 SHA256SUMS 核对 DMG。
+  2. 将 ClaudeCage.app 拖入“应用程序”，推出磁盘映像后从应用程序目录打开。
+  3. 使用自己的代理配置和账号。首次启动会下载并准备虚拟机，请留出时间和磁盘空间。
 
-3. 打开 ClaudeCage，导入你自己的代理配置并启动环境即可使用。
-4. Claude Desktop 与 Claude Code 可直接在软件左下角「可用更新」中一键原地更新；
-   客户端升级请从下方 Releases 下载新版覆盖，账号、对话与项目均完整保留。
+升级已有安装
+  保存任务，停止环境并退出应用，备份 ~/.claude-cage 和自定义存储目录。
+  将新应用放回原来的位置（包括 ~/Applications），避免同时保留两个运行版本。
+  保留原有账号和虚拟磁盘。若出现新建账号提示，先核实数据目录，勿初始化。
 
-系统要求：${chip_zh}，macOS 14 或更新版本。
+本包使用临时签名，未经 Apple 公证。请先确认来源和校验值。
+若系统拦截，请参阅 https://support.apple.com/zh-cn/102445
 
-【English Installation Steps】
-1. Drag ClaudeCage.app into Applications.
-2. Run once in Terminal before first launch:
+English  |  ${chip}, macOS 14 or later
 
-   xattr -dr com.apple.quarantine /Applications/ClaudeCage.app
+First install
+  1. Check Apple menu → About This Mac. Verify the DMG against SHA256SUMS from this release.
+  2. Drag ClaudeCage.app to Applications, eject the image and open the installed copy.
+  3. Provide your own proxy configuration and account. Initial VM setup needs time and disk space.
 
-3. Launch ClaudeCage, configure your proxy, and start the workspace.
-4. Update Claude Desktop & Claude Code in place from the sidebar Updates menu.
+Upgrading
+  Save work, stop the environment, quit the app and back up ~/.claude-cage and any custom storage.
+  Replace the app in its original folder, including ~/Applications if used. Keep the original VM.
+  If asked to create an account, check the data location before continuing.
 
-Requires ${chip} and macOS 14+.
+The app is ad hoc signed and has no Apple notarization. Verify its origin and checksum.
+Apple security guidance  https://support.apple.com/en-us/102445
 
-Releases:   https://github.com/BixingWu/Claude-Cage/releases
-Repository: https://github.com/BixingWu/Claude-Cage
+https://github.com/BixingWu/Claude-Cage/releases
 EOF
 
 artifact="ClaudeCage-${tag}-macos-${arch}.dmg"
@@ -122,14 +131,9 @@ hdiutil detach "$mount_dir" -quiet
 mounted=0
 
 # Include unmodified Mihomo source tarball for GPLv3 compliance.
-core_version="$(node scripts/proxy-core.mjs get version)"
-core_source="mihomo-${core_version}-source.tar.gz"
-if [[ ! -f "$release/$core_source" ]]; then
-  curl --fail --location --retry 3 --connect-timeout 15 --max-time 180 \
-    "https://github.com/MetaCubeX/mihomo/archive/refs/tags/${core_version}.tar.gz" \
-    -o "$release/${core_source}.part"
-  mv "$release/${core_source}.part" "$release/$core_source"
-fi
+pinned_source="$(node scripts/proxy-core.mjs get source)"
+IFS=$'\t' read -r core_source source_url source_checksum <<< "$pinned_source"
+node scripts/fetch-build-artifact.mjs "$source_url" "$source_checksum" "$release/$core_source"
 tar -tzf "$release/$core_source" >/dev/null
 
 (cd "$release" && shasum -a 256 "$artifact" "$core_source" > SHA256SUMS)
